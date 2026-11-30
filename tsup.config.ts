@@ -8,8 +8,8 @@ export default defineConfig({
   },
   format: ['esm', 'cjs'],
   dts: true,
-  splitting: false,
-  noExternal: ['@oxog/plugin'],
+  // Share one copy of plugin state and error classes across entry points.
+  splitting: true,
   sourcemap: true,
   clean: true
 });

@@ -1,7 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { streamTransport } from '../../../src/transports/stream.js';
 import type { LogEntry } from '../../../src/types.js';
-import { TransportError } from '../../../src/errors.js';
 
 describe('streamTransport', () => {
   // Create a proper mock stream that returns true from write (no backpressure)

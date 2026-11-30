@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach } from 'vitest';
 import { timingPlugin, startTimer, endTimer, hasTimer, getActiveTimers, clearTimers, createTimer } from '../../../src/plugins/optional/timing.js';
 import type { LogContext } from '../../../src/types.js';
 

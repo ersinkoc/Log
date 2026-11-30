@@ -409,7 +409,8 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     },
 
     listPlugins(): Plugin<LogContext>[] {
-      return [...kernel.listPlugins()];
+      // A closed logger has no active plugins.
+      return closed ? [] : [...kernel.listPlugins()];
     },
 
     // Event handling

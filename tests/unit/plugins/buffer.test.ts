@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { bufferPlugin, bufferEntry, flushBuffer, flushBufferSync, getBufferSize, clearBuffer, stopFlushInterval } from '../../../src/plugins/optional/buffer.js';
 import type { LogContext, LogEntry, Transport } from '../../../src/types.js';
 import { createEmitter } from '@oxog/emitter';

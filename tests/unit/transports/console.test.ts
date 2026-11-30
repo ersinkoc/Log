@@ -30,7 +30,7 @@ describe('consoleTransport', () => {
       msg: 'test',
     };
 
-    transport.write(entry);
+    void transport.write(entry);
     expect(stdoutSpy).toHaveBeenCalled();
   });
 
@@ -43,7 +43,7 @@ describe('consoleTransport', () => {
       msg: 'error test',
     };
 
-    transport.write(entry);
+    void transport.write(entry);
     expect(stderrSpy).toHaveBeenCalled();
   });
 
@@ -56,7 +56,7 @@ describe('consoleTransport', () => {
       msg: 'fatal test',
     };
 
-    transport.write(entry);
+    void transport.write(entry);
     expect(stderrSpy).toHaveBeenCalled();
   });
 
@@ -96,7 +96,7 @@ describe('consoleTransport', () => {
         msg: 'trace test',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
       const output = stdoutSpy.mock.calls[0][0];
       expect(output).toContain('TRACE');
@@ -111,7 +111,7 @@ describe('consoleTransport', () => {
         msg: 'debug test',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
     });
 
@@ -124,7 +124,7 @@ describe('consoleTransport', () => {
         msg: 'warn test',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
     });
 
@@ -139,7 +139,7 @@ describe('consoleTransport', () => {
         line: 42,
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
       const output = stdoutSpy.mock.calls[0][0];
       expect(output).toContain('app.ts:42');
@@ -155,7 +155,7 @@ describe('consoleTransport', () => {
         file: 'app.ts',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
       const output = stdoutSpy.mock.calls[0][0];
       expect(output).toContain('app.ts');
@@ -172,7 +172,7 @@ describe('consoleTransport', () => {
         action: 'login',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
       const output = stdoutSpy.mock.calls[0][0];
       expect(output).toContain('userId');
@@ -192,7 +192,7 @@ describe('consoleTransport', () => {
         },
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stderrSpy).toHaveBeenCalled();
       const output = stderrSpy.mock.calls[0][0];
       expect(output).toContain('Error: Test error');
@@ -215,7 +215,7 @@ describe('consoleTransport', () => {
         msg: 'test with custom color',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
     });
 
@@ -228,7 +228,7 @@ describe('consoleTransport', () => {
         msg: 'custom level test',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
     });
   });
@@ -243,7 +243,7 @@ describe('consoleTransport', () => {
         msg: 'no timestamp',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
       // Output should still work without timestamp
     });
@@ -259,7 +259,7 @@ describe('consoleTransport', () => {
         msg: '',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
     });
   });
@@ -274,7 +274,7 @@ describe('consoleTransport', () => {
         msg: 'no time',
       };
 
-      transport.write(entry);
+      void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
     });
   });

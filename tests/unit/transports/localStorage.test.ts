@@ -82,7 +82,7 @@ describe('localStorageTransport (browser behaviour)', () => {
     installBrowser();
     const transport = localStorageTransport({ key: 'app-logs', maxSize: '200B' });
 
-    for (let i = 1; i <= 8; i++) transport.write(entry(`e${i}`));
+    for (let i = 1; i <= 8; i++) void transport.write(entry(`e${i}`));
 
     const logs = readLogs('app-logs');
     expect(logs.length).toBeGreaterThan(0);
@@ -94,7 +94,7 @@ describe('localStorageTransport (browser behaviour)', () => {
     installBrowser();
     const transport = localStorageTransport({ key: 'roomy', maxSize: '1MB' });
 
-    for (let i = 1; i <= 20; i++) transport.write(entry(`r${i}`));
+    for (let i = 1; i <= 20; i++) void transport.write(entry(`r${i}`));
 
     expect(readLogs('roomy')).toHaveLength(20);
   });
@@ -103,7 +103,7 @@ describe('localStorageTransport (browser behaviour)', () => {
     installBrowser();
     const transport = localStorageTransport({ key: 'bound', maxSize: '150B' });
 
-    for (let i = 0; i < 30; i++) transport.write(entry(`b${i}`));
+    for (let i = 0; i < 30; i++) void transport.write(entry(`b${i}`));
 
     expect(readLogs('bound').length).toBeGreaterThan(0);
     expect(getStorageUsage('bound')).toBeLessThanOrEqual(150);
@@ -114,7 +114,7 @@ describe('localStorageTransport (browser behaviour)', () => {
     const transport = localStorageTransport({ key: 'quota', maxSize: '1MB' });
 
     expect(() => {
-      for (let i = 0; i < 40; i++) transport.write(entry(`q${i}`));
+      for (let i = 0; i < 40; i++) void transport.write(entry(`q${i}`));
     }).not.toThrow();
   });
 
@@ -122,8 +122,8 @@ describe('localStorageTransport (browser behaviour)', () => {
     installBrowser();
     const transport = localStorageTransport({ key: 'lvl', maxSize: '1MB', levels: ['error'] });
 
-    transport.write(entry('info one', { level: 30, levelName: 'info' }));
-    transport.write(entry('error one', { level: 50, levelName: 'error' }));
+    void transport.write(entry('info one', { level: 30, levelName: 'info' }));
+    void transport.write(entry('error one', { level: 50, levelName: 'error' }));
 
     const logs = readLogs('lvl');
     expect(logs).toHaveLength(1);
@@ -133,8 +133,8 @@ describe('localStorageTransport (browser behaviour)', () => {
   it('should round trip through readLogs and clearLogs', () => {
     installBrowser();
     const transport = localStorageTransport({ key: 'rt', maxSize: '1MB' });
-    transport.write(entry('one'));
-    transport.write(entry('two'));
+    void transport.write(entry('one'));
+    void transport.write(entry('two'));
 
     expect(readLogs('rt')).toHaveLength(2);
     clearLogs('rt');

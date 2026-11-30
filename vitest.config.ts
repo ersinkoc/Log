@@ -8,10 +8,6 @@ export default defineConfig({
     environment: 'node',
     root: './',
     alias: {
-      '@oxog/plugin': path.resolve(__dirname, 'tests/__mocks__/@oxog/plugin.ts'),
-      '@oxog/emitter': path.resolve(__dirname, 'tests/__mocks__/@oxog/emitter.ts'),
-      '@oxog/pigment': path.resolve(__dirname, 'tests/__mocks__/@oxog/pigment.ts'),
-      '@oxog/types': path.resolve(__dirname, 'tests/__mocks__/@oxog/types.ts'),
     },
     coverage: {
       provider: 'v8',

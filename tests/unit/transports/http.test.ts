@@ -6,7 +6,7 @@ describe('httpTransport', () => {
   const originalFetch = global.fetch;
 
   beforeEach(() => {
-    global.fetch = vi.fn().mockResolvedValue({ ok: true } as Response);
+    global.fetch = vi.fn().mockResolvedValue({ ok: true });
   });
 
   afterEach(() => {
@@ -208,7 +208,7 @@ describe('httpTransport', () => {
     });
 
     it('should return even when the endpoint keeps failing', async () => {
-      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503, statusText: 'Nope' } as Response);
+      global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503, statusText: 'Nope' });
 
       const transport = httpTransport({ url: 'http://example.com/log', batch: 10, interval: 0, retry: 0 });
       const entry: LogEntry = { level: 30, levelName: 'info', time: Date.now(), msg: 'doomed' };

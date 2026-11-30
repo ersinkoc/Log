@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-11-30
+
+### Fixed
+- Plugins, transports and error classes imported from `@oxog/log/plugins` or `@oxog/log/transports` were separate copies of those exported from `@oxog/log`, so module state (buffers, timers) and `instanceof` checks did not carry across entry points. All entry points now share one copy.
+- `@oxog/plugin` is no longer bundled into the package; it is a regular dependency again now that it ships CommonJS.
+- `listPlugins()` returns an empty list after `close()` / `destroy()`.
+
+### Changed
+- Depends on `@oxog/emitter` 1.2, `@oxog/pigment` 1.1, `@oxog/plugin` 1.1 and `@oxog/types` 1.1.2 (Node-compatible `FORCE_COLOR`/`NO_COLOR` handling, error logging for unhandled emitter errors).
+- Tests run against the real `@oxog/*` packages instead of hand-written mocks, and are linted.
+
 ## [1.0.2] - 2026-11-30
 
 ### Fixed

@@ -1,6 +1,6 @@
 {
   "name": "@oxog/log",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "Blazing fast, plugin-based logging with @oxog ecosystem integration, colored output, and swappable transports",
   "type": "module",
   "main": "./dist/index.cjs",
@@ -44,10 +44,10 @@
   "sideEffects": false,
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ersinkoc/log.git"
+    "url": "git+https://github.com/ersinkoc/Log.git"
   },
   "bugs": {
-    "url": "https://github.com/ersinkoc/log/issues"
+    "url": "https://github.com/ersinkoc/Log/issues"
   },
   "homepage": "https://log.oxog.dev",
   "keywords": [
@@ -70,20 +70,21 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "lint": "eslint src --max-warnings=0",
+    "lint": "eslint src tests --max-warnings=0",
     "format": "prettier --write .",
     "typecheck": "tsc --noEmit",
-    "prepublishOnly": "npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm run test:package",
-    "test:package": "node scripts/check-package.mjs"
+    "prepublishOnly": "npm run check && npm run build && npm run test:package",
+    "test:package": "node scripts/check-package.mjs",
+    "check": "npm run lint && npm run typecheck && npm run test:coverage"
   },
   "engines": {
     "node": ">=18"
   },
   "dependencies": {
-    "@oxog/emitter": "^1.0.0",
-    "@oxog/pigment": "^1.0.3",
-    "@oxog/plugin": "^1.0.0",
-    "@oxog/types": "^1.0.0"
+    "@oxog/emitter": "^1.2.0",
+    "@oxog/pigment": "^1.1.0",
+    "@oxog/plugin": "^1.1.0",
+    "@oxog/types": "^1.1.2"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

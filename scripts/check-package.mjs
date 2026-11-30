@@ -16,7 +16,7 @@ try {
   writeFileSync(join(project, 'package.json'), '{"private":true}');
   // npm can export a user setting as a flag that project installs reject.
   const installEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) =>
-    name.toLowerCase() !== 'npm_config_allow_scripts'
+    !['npm_config_allow_scripts', 'npm_config_dry_run'].includes(name.toLowerCase())
   ));
   const packages = [join(project, archives[0])];
   if (process.env.OXOG_PIGMENT_TARBALL) packages.push(process.env.OXOG_PIGMENT_TARBALL);
