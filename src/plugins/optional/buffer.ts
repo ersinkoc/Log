@@ -103,7 +103,7 @@ export async function flushBuffer(ctx: LogContext): Promise<LogEntry[]> {
   );
 
   // Emit flush event
-  ctx.emitter.emit('flush', undefined as never);
+  ctx.emitter.emit('flush', undefined);
 
   return entries;
 }

@@ -7,8 +7,9 @@ export default defineConfig({
     'transports/index': 'src/transports/index.ts'
   },
   format: ['esm', 'cjs'],
-  dts: false,
+  dts: true,
   splitting: false,
+  noExternal: ['@oxog/plugin'],
   sourcemap: true,
   clean: true
 });

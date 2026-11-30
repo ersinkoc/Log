@@ -262,7 +262,7 @@ export function stringifyWithRedaction(
     }
 
     if (value instanceof Map) {
-      const converted = Object.fromEntries(value);
+      const converted = Object.fromEntries(value as Map<PropertyKey, unknown>);
       stack.push({ holder: this, key, value: converted });
       return converted;
     }
@@ -295,11 +295,11 @@ function deepClone<T>(obj: T, ancestors: Set<object> = new Set()): T {
     return obj;
   }
 
-  if (ancestors.has(obj as object)) {
+  if (ancestors.has(obj)) {
     return CIRCULAR as unknown as T;
   }
 
-  ancestors.add(obj as object);
+  ancestors.add(obj);
   try {
     return deepCloneValue(obj, ancestors);
   } finally {
@@ -309,7 +309,7 @@ function deepClone<T>(obj: T, ancestors: Set<object> = new Set()): T {
 
 function deepCloneValue<T>(obj: T, ancestors: Set<object>): T {
   if (Array.isArray(obj)) {
-    return obj.map((item) => deepClone(item, ancestors)) as unknown as T;
+    return obj.map((item: unknown) => deepClone(item, ancestors)) as unknown as T;
   }
 
   if (obj instanceof Date) {
@@ -380,7 +380,7 @@ function redactPath(
       if (rest.length === 0) {
         obj[i] = placeholder;
       } else {
-        const value = obj[i];
+        const value: unknown = obj[i];
         if (value && typeof value === 'object') {
           redactPath(value as Record<string, unknown>, rest, placeholder);
         }

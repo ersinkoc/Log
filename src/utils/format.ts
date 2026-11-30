@@ -6,7 +6,7 @@
  * @packageDocumentation
  */
 
-import type { LogEntry, LogLevelName } from '../types.js';
+import type { LogEntry } from '../types.js';
 import { LEVEL_LABELS, LEVEL_COLORS } from '../constants.js';
 import type { Pigment } from '@oxog/pigment';
 

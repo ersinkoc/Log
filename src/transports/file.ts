@@ -31,7 +31,7 @@ function loadNodeModulesSync(): {
   // CJS build: `require` is in scope.
   const req = (globalThis as { require?: (id: string) => unknown }).require;
   if (typeof req === 'function') {
-    const resolve = req as (id: string) => unknown;
+    const resolve = req;
     return {
       fs: resolve('fs') as typeof import('fs'),
       path: resolve('path') as typeof import('path'),

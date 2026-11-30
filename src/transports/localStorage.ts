@@ -7,7 +7,7 @@
  * @packageDocumentation
  */
 
-import type { Transport, LogEntry, LocalStorageTransportOptions, LogLevelName } from '../types.js';
+import type { Transport, LogEntry, LocalStorageTransportOptions } from '../types.js';
 import { isBrowser } from '../utils/env.js';
 import { parseSize } from '../constants.js';
 import { TransportError, EnvironmentError } from '../errors.js';
@@ -78,7 +78,7 @@ export function localStorageTransport(options: LocalStorageTransportOptions): Tr
 
     try {
       getStorage().setItem(key, payload);
-    } catch (err) {
+    } catch {
       // Storage full - try to clear some space
       if (logs.length > 10) {
         logs.splice(0, Math.floor(logs.length / 2));

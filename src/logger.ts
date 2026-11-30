@@ -23,7 +23,7 @@ import type {
   Unsubscribe,
 } from './types.js';
 import { LOG_LEVELS, LEVEL_NAMES, DEFAULT_NAME, DEFAULT_LEVEL, DEFAULT_FORMAT } from './constants.js';
-import { getEnvironment, isNode } from './utils/env.js';
+import { isNode } from './utils/env.js';
 import { consoleTransport } from './transports/console.js';
 import { levelPlugin } from './plugins/core/level.js';
 import { formatPlugin } from './plugins/core/format.js';
@@ -73,14 +73,14 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 
   // Setup transports
   const activeTransports: Transport[] = [];
-  const env = getEnvironment();
+  const env = isNode() ? 'node' : 'browser';
 
   // Add default console transport if none specified
   if (transports.length === 0) {
     activeTransports.push(consoleTransport({ colors }));
   } else {
     for (const transport of transports) {
-      if (!transport.supports || transport.supports(env as 'node' | 'browser')) {
+      if (!transport.supports || transport.supports(env)) {
         activeTransports.push(transport);
       }
     }
@@ -89,7 +89,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   // Create kernel context
   const kernelContext: LogContext = {
     name,
-    level: LOG_LEVELS[level] as unknown as LogLevel,
+    level: LOG_LEVELS[level],
     format: resolveFormat(format),
     colors,
     timestamp,
@@ -283,27 +283,27 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   const logger: Logger = {
     // Log methods with overloads
     trace(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.trace as unknown as LogLevel, 'trace', msgOrObj, msg);
+      log(LOG_LEVELS.trace, 'trace', msgOrObj, msg);
     },
 
     debug(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.debug as unknown as LogLevel, 'debug', msgOrObj, msg);
+      log(LOG_LEVELS.debug, 'debug', msgOrObj, msg);
     },
 
     info(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.info as unknown as LogLevel, 'info', msgOrObj, msg);
+      log(LOG_LEVELS.info, 'info', msgOrObj, msg);
     },
 
     warn(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.warn as unknown as LogLevel, 'warn', msgOrObj, msg);
+      log(LOG_LEVELS.warn, 'warn', msgOrObj, msg);
     },
 
     error(msgOrObj: string | object | Error, msg?: string): void {
-      log(LOG_LEVELS.error as unknown as LogLevel, 'error', msgOrObj, msg);
+      log(LOG_LEVELS.error, 'error', msgOrObj, msg);
     },
 
     fatal(msgOrObj: string | object | Error, msg?: string): void {
-      log(LOG_LEVELS.fatal as unknown as LogLevel, 'fatal', msgOrObj, msg);
+      log(LOG_LEVELS.fatal, 'fatal', msgOrObj, msg);
     },
 
     // Level management
@@ -317,11 +317,11 @@ export function createLogger(options: LoggerOptions = {}): Logger {
         throw new ConfigError(`Invalid log level: ${newLevel}`, 'level');
       }
       const ctx = kernel.getContext();
-      ctx.level = LOG_LEVELS[newLevel] as unknown as LogLevel;
+      ctx.level = LOG_LEVELS[newLevel];
     },
 
     isLevelEnabled(levelName: LogLevelName): boolean {
-      return isEnabled(LOG_LEVELS[levelName] as unknown as LogLevel);
+      return isEnabled(LOG_LEVELS[levelName]);
     },
 
     // Child logger
@@ -405,16 +405,16 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     },
 
     hasPlugin(pluginName: string): boolean {
-      return kernel.has(pluginName);
+      return kernel.hasPlugin(pluginName);
     },
 
     listPlugins(): Plugin<LogContext>[] {
-      return kernel.list();
+      return [...kernel.listPlugins()];
     },
 
     // Event handling
     on<K extends keyof LogEvents>(event: K, handler: (payload: LogEvents[K]) => void): Unsubscribe {
-      return emitter.on(event, handler as (payload: LogEvents[K]) => void);
+      return emitter.on(event, handler);
     },
 
     // Lifecycle
@@ -435,7 +435,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       }
 
       await Promise.all(promises);
-      emitter.emit('flush', undefined as never);
+      emitter.emit('flush', undefined);
     },
 
     async close(): Promise<void> {
@@ -495,9 +495,9 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       await Promise.all(promises);
 
       // Destroy kernel
-      kernel.destroy();
+      await kernel.destroy();
 
-      emitter.emit('close', undefined as never);
+      emitter.emit('close', undefined);
     },
 
     async destroy(): Promise<void> {

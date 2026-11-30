@@ -127,8 +127,8 @@ export function getCwd(): string | undefined {
  */
 export function getGlobalThis(): typeof globalThis {
   if (typeof globalThis !== 'undefined') return globalThis;
-  if (typeof window !== 'undefined') return window as unknown as typeof globalThis;
-  if (typeof global !== 'undefined') return global as unknown as typeof globalThis;
-  if (typeof self !== 'undefined') return self as unknown as typeof globalThis;
+  if (typeof window !== 'undefined') return window;
+  if (typeof global !== 'undefined') return global;
+  if (typeof self !== 'undefined') return self;
   return {} as typeof globalThis;
 }

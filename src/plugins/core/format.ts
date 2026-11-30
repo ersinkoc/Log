@@ -7,7 +7,7 @@
  */
 
 import type { Plugin } from '@oxog/types';
-import type { LogContext, LogEntry, Format } from '../../types.js';
+import type { LogContext, LogEntry } from '../../types.js';
 import { formatJson, formatPretty } from '../../utils/format.js';
 import { isDev, isTTY } from '../../utils/env.js';
 
@@ -84,7 +84,7 @@ export function getEffectiveFormat(ctx: LogContext): 'json' | 'pretty' {
   if (ctx.format === 'auto') {
     return detectFormat();
   }
-  return ctx.format as 'json' | 'pretty';
+  return ctx.format;
 }
 
 export default formatPlugin;

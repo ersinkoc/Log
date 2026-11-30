@@ -16,6 +16,17 @@ describe('Logger', () => {
     });
   });
 
+  it('uses the runtime kind to select a supported transport', () => {
+    const write = vi.fn();
+    const supports = vi.fn((runtime: 'node' | 'browser') => runtime === 'node');
+    const logger = createLogger({ transports: [{ name: 'node-only', supports, write }] });
+
+    logger.info('ready');
+
+    expect(supports).toHaveBeenCalledWith('node');
+    expect(write).toHaveBeenCalledWith(expect.objectContaining({ msg: 'ready' }));
+  });
+
   describe('createLogger', () => {
     it('should create logger with default config', () => {
       const log = createLogger();

@@ -7,8 +7,8 @@ import { vi } from 'vitest';
 export interface Kernel<T> {
   use(plugin: Plugin<T>): void;
   unregister(name: string): boolean;
-  has(name: string): boolean;
-  list(): Plugin<T>[];
+  hasPlugin(name: string): boolean;
+  listPlugins(): Plugin<T>[];
   getContext(): T;
   init(): Promise<void>;
   destroy(): Promise<void>;
@@ -42,10 +42,10 @@ export function createKernel<T>(options: { context: T }): Kernel<T> {
       }
       return false;
     },
-    has(name: string): boolean {
+    hasPlugin(name: string): boolean {
       return plugins.has(name);
     },
-    list(): Plugin<T>[] {
+    listPlugins(): Plugin<T>[] {
       return Array.from(plugins.values());
     },
     getContext(): T {

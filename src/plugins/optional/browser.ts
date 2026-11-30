@@ -82,7 +82,7 @@ export function getConsoleMethod(levelName: LogLevelName): 'log' | 'debug' | 'in
  */
 export function getLevelStyles(levelName: LogLevelName): string {
   if (browserOptions.styles?.[levelName]) {
-    return browserOptions.styles[levelName]!;
+    return browserOptions.styles[levelName];
   }
 
   const colors: Record<LogLevelName, string> = {

@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.2] - 2026-11-30
+
+### Fixed
+
+- Ship matching ESM and CommonJS declarations for the root, plugins and transports.
+- Select transports using the actual Node.js or browser runtime.
+- Use the kernel public API for plugin queries and await cleanup.
+
 ## [1.0.0] - 2026-01-16
 
 ### Added

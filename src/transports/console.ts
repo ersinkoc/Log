@@ -7,9 +7,9 @@
  */
 
 import type { Transport, LogEntry, ConsoleTransportOptions, LogLevelName } from '../types.js';
-import { formatJson, formatPretty } from '../utils/format.js';
-import { isBrowser, isTTY, shouldUseColors } from '../utils/env.js';
-import type { Pigment } from '@oxog/pigment';
+import { formatJson } from '../utils/format.js';
+import { LogLevel } from '../types.js';
+import { isBrowser, shouldUseColors } from '../utils/env.js';
 
 /**
  * Default level colors for console output.
@@ -43,14 +43,9 @@ export function consoleTransport(options: ConsoleTransportOptions = {}): Transpo
   // Merge level colors
   const mergedColors = { ...DEFAULT_LEVEL_COLORS, ...levelColors };
 
-  // Store pigment instance (set by logger)
-  let pigment: Pigment | undefined;
-
   // Format entry for Node.js output
   function formatEntry(entry: LogEntry): string {
-    if (colors && pigment) {
-      return formatPretty(entry, pigment, { timestamp, source: true });
-    } else if (colors) {
+    if (colors) {
       return formatWithAnsi(entry, mergedColors, timestamp);
     } else {
       return formatJson(entry);
@@ -71,7 +66,7 @@ export function consoleTransport(options: ConsoleTransportOptions = {}): Transpo
       const output = formatEntry(entry);
 
       // Write to appropriate stream
-      if (entry.level >= 50) {
+      if (entry.level >= LogLevel.Error) {
         // Error and Fatal to stderr
         process.stderr.write(output + '\n');
       } else {
@@ -88,12 +83,11 @@ export function consoleTransport(options: ConsoleTransportOptions = {}): Transpo
 
       // In Node.js, use synchronous file descriptor writes for true blocking
       const output = formatEntry(entry) + '\n';
-      const fd = entry.level >= 50 ? 2 : 1; // 2 = stderr, 1 = stdout
 
       try {
         // Dynamic import of fs would be async, so we use process.stdout/stderr
         // which are synchronous when writing to a TTY or when piped
-        if (entry.level >= 50) {
+        if (entry.level >= LogLevel.Error) {
           process.stderr.write(output);
         } else {
           process.stdout.write(output);
@@ -117,7 +111,7 @@ export function consoleTransport(options: ConsoleTransportOptions = {}): Transpo
       // Console doesn't need closing
     },
 
-    supports(env: 'node' | 'browser'): boolean {
+    supports(): boolean {
       return true; // Works in both environments
     },
   };

@@ -77,7 +77,7 @@ export function streamTransport(options: StreamTransportOptions): Transport {
 
       return new Promise((resolve, reject) => {
         stream.once('finish', resolve);
-        stream.once('error', (err) => {
+        stream.once('error', (err: Error) => {
           reject(new TransportError(`Failed to close stream: ${err.message}`, 'stream', err));
         });
         stream.end();
