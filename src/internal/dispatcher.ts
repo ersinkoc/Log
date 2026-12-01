@@ -1,13 +1,15 @@
 /**
  * @oxog/log - Ordered transport dispatch
  *
- * Writes entries to transports so that each transport receives them in call
- * order, even when synchronous (error/fatal) and asynchronous writes are mixed.
+ * Writes entries to every transport in call order and tracks the writes still
+ * in flight, so `flush()` can wait for them.
  *
- * A synchronous write goes straight to `writeSync()` when the transport has no
- * asynchronous write still in flight. Otherwise it is queued behind the
- * in-flight writes (and every later write is queued behind it), so a line is
- * never written ahead of one logged before it.
+ * Synchronous (error/fatal) entries go straight to `writeSync()` (or `write()`
+ * when a transport has none), so they are written before the log call returns.
+ * Keeping them after earlier asynchronous lines is the transport's job:
+ * `writeSync()` should first write whatever `write()` accepted but has not
+ * written yet, as `fileTransport` does. For transports that cannot, the order
+ * of mixed sync/async lines is best effort.
  *
  * @internal
  */
@@ -18,16 +20,14 @@ import type { LogEntry, Transport } from '../types.js';
 export type WriteErrorHandler = (transport: string, error: unknown, entry: LogEntry) => void;
 
 interface TransportQueue {
-  /** Writes started (or queued) and not yet settled. Never reject. */
+  /** Writes started and not yet settled. Never reject. */
   inflight: Set<Promise<void>>;
-  /** Writes waiting for earlier ones before they start. */
-  queued: number;
 }
 
 export interface Dispatcher {
   /** Write one entry to every transport. */
   write(entry: LogEntry, sync: boolean, onError: WriteErrorHandler): void;
-  /** Resolve once every write started or queued so far has settled. */
+  /** Resolve once every write started so far has settled. */
   drain(): Promise<void>;
 }
 
@@ -39,7 +39,7 @@ export function createDispatcher(getTransports: () => readonly Transport[]): Dis
   function queueFor(transport: Transport): TransportQueue {
     let queue = queues.get(transport);
     if (!queue) {
-      queue = { inflight: new Set(), queued: 0 };
+      queue = { inflight: new Set() };
       queues.set(transport, queue);
     }
     return queue;
@@ -75,29 +75,12 @@ export function createDispatcher(getTransports: () => readonly Transport[]): Dis
   return {
     write(entry, sync, onError) {
       for (const transport of getTransports()) {
-        const queue = queueFor(transport);
-
-        if (queue.queued > 0 || (sync && queue.inflight.size > 0)) {
-          queue.queued++;
-          const earlier = Promise.all(queue.inflight);
-          track(
-            queue,
-            earlier.then(() => {
-              queue.queued--;
-              return start(transport, entry, sync, onError);
-            })
-          );
-          continue;
-        }
-
         const pending = start(transport, entry, sync, onError);
-        if (pending) track(queue, pending);
+        if (pending) track(queueFor(transport), pending);
       }
     },
 
     async drain() {
-      // Queued writes are tracked as soon as they are queued, so one snapshot
-      // covers everything logged before this call.
       const pending: Promise<void>[] = [];
       for (const queue of queues.values()) pending.push(...queue.inflight);
       await Promise.all(pending);

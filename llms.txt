@@ -156,7 +156,7 @@ const log = createLogger({
 const log = createLogger({ sync: { fatal: true, error: true } });
 ```
 
-Lines keep call order: a sync entry is queued behind async writes still in flight.
+Lines keep call order: the file transport writes lines still pending before a sync entry, and `fatal(); process.exit()` keeps both. For custom transports the order is best effort unless their `writeSync()` drains pending data first.
 
 ### Buffering
 

@@ -98,46 +98,70 @@ export function fileTransport(options: FileTransportOptions): Transport {
   const maxSizeBytes = maxSize ? parseSize(maxSize) : undefined;
   const rotationMs = rotate ? parseRotation(rotate) : undefined;
 
-  // Track current file state
-  let currentSize = 0;
-  let lastRotation = Date.now();
-  let writeStream: NodeJS.WritableStream | null = null;
+  // Node.js built-ins: loaded synchronously where possible (CJS, Node >= 20.16
+  // / 22.3 ESM), otherwise by dynamic import before the first write.
   let fs: typeof import('fs') | null = null;
   let path: typeof import('path') | null = null;
   let zlib: typeof import('zlib') | null = null;
 
-  // Lazy load Node.js modules
-  async function ensureModules(): Promise<void> {
+  // File state
+  let fd: number | null = null;
+  let currentSize = 0;
+  let lastRotation = Date.now();
+
+  // Lines accepted by write() and not yet written to the file. They are
+  // written together, synchronously, on the next microtask, or right away by
+  // writeSync(), which therefore keeps error/fatal lines after the lines logged
+  // before them and durable across an immediate process.exit().
+  interface PendingLine {
+    line: string;
+    resolve: () => void;
+    reject: (error: Error) => void;
+  }
+  let pending: PendingLine[] = [];
+  let drainScheduled = false;
+
+  function loadSync(): boolean {
     if (!fs) {
-      fs = await import('fs');
-      path = await import('path');
-      if (compress) {
-        zlib = await import('zlib');
+      const loaded = loadNodeModulesSync();
+      if (loaded) {
+        fs = loaded.fs;
+        path = loaded.path;
+        zlib = zlib ?? loaded.zlib;
       }
+    }
+    return fs !== null && path !== null;
+  }
+
+  async function loadAsync(): Promise<void> {
+    if (loadSync()) return;
+    fs = await import('fs');
+    path = await import('path');
+    if (compress) {
+      zlib = await import('zlib');
     }
   }
 
-  // Open write stream
-  async function ensureStream(): Promise<NodeJS.WritableStream> {
-    await ensureModules();
-
-    if (!writeStream) {
-      // Ensure directory exists
+  function openFile(): number {
+    if (fd === null) {
       const dir = path!.dirname(filePath);
       if (!fs!.existsSync(dir)) {
         fs!.mkdirSync(dir, { recursive: true });
       }
-
-      // Get current file size if exists
       if (fs!.existsSync(filePath)) {
-        const stats = fs!.statSync(filePath);
-        currentSize = stats.size;
+        currentSize = fs!.statSync(filePath).size;
       }
-
-      writeStream = fs!.createWriteStream(filePath, { flags: 'a' });
+      fd = fs!.openSync(filePath, 'a');
     }
+    return fd;
+  }
 
-    return writeStream;
+  function closeFile(): void {
+    if (fd !== null) {
+      const open = fd;
+      fd = null;
+      fs!.closeSync(open);
+    }
   }
 
   // Check if rotation is needed
@@ -155,191 +179,157 @@ export function fileTransport(options: FileTransportOptions): Transport {
     return false;
   }
 
-  // Perform rotation
-  async function performRotation(): Promise<void> {
-    await ensureModules();
+  function rotateNow(): void {
+    closeFile();
 
-    if (!writeStream) return;
+    if (fs!.existsSync(filePath)) {
+      const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+      const ext = path!.extname(filePath);
+      const base = filePath.slice(0, -ext.length);
+      const rotatedPath = `${base}.${timestamp}${ext}`;
 
-    // Close current stream
-    await new Promise<void>((resolve, reject) => {
-      writeStream!.once('finish', resolve);
-      writeStream!.once('error', reject);
-      writeStream!.end();
-    });
-    writeStream = null;
+      fs!.renameSync(filePath, rotatedPath);
 
-    // Generate rotation timestamp
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const ext = path!.extname(filePath);
-    const base = filePath.slice(0, -ext.length);
-    const rotatedPath = `${base}.${timestamp}${ext}`;
-
-    // Rename current file
-    fs!.renameSync(filePath, rotatedPath);
-
-    // Compress if enabled
-    if (compress && zlib) {
-      const gzPath = `${rotatedPath}.gz`;
-      const input = fs!.createReadStream(rotatedPath);
-      const output = fs!.createWriteStream(gzPath);
-      const gzip = zlib.createGzip();
-
-      await new Promise<void>((resolve, reject) => {
-        input.pipe(gzip).pipe(output);
-        output.on('finish', () => {
-          fs!.unlinkSync(rotatedPath);
-          resolve();
-        });
-        output.on('error', reject);
-      });
-    }
-
-    // Cleanup old files
-    await cleanupOldFiles();
-
-    // Reset state
-    currentSize = 0;
-    lastRotation = Date.now();
-  }
-
-  // Perform rotation from a synchronous code path.
-  // Used by writeSync(), which cannot await the async version above.
-  function performRotationSync(): void {
-    if (!fs || !path) return;
-    const fsSync = fs;
-    const pathSync = path;
-
-    // An open write stream cannot be ended synchronously; the sync path only
-    // rotates while no stream is in use.
-    if (writeStream) return;
-
-    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
-    const ext = pathSync.extname(filePath);
-    const base = filePath.slice(0, -ext.length);
-    const rotatedPath = `${base}.${timestamp}${ext}`;
-
-    fsSync.renameSync(filePath, rotatedPath);
-
-    if (compress) {
-      const gzPath = `${rotatedPath}.gz`;
-      try {
-        const zlibSync = zlib ?? loadNodeModulesSync()?.zlib;
-        if (zlibSync) {
-          const data = fsSync.readFileSync(rotatedPath);
-          fsSync.writeFileSync(gzPath, zlibSync.gzipSync(data));
-          fsSync.unlinkSync(rotatedPath);
+      if (compress) {
+        try {
+          const zlibSync = zlib ?? loadNodeModulesSync()?.zlib;
+          if (zlibSync) {
+            const data = fs!.readFileSync(rotatedPath);
+            fs!.writeFileSync(`${rotatedPath}.gz`, zlibSync.gzipSync(data));
+            fs!.unlinkSync(rotatedPath);
+          }
+        } catch {
+          // Compression is best effort; keep the uncompressed rotated file.
         }
-      } catch {
-        // Compression is best effort; keep the uncompressed rotated file.
       }
-    }
 
-    cleanupOldFilesSync();
+      cleanupOldFiles();
+    }
 
     currentSize = 0;
     lastRotation = Date.now();
   }
 
-  // Cleanup old rotated files
-  async function cleanupOldFiles(): Promise<void> {
-    await ensureModules();
-    cleanupOldFilesSync();
-  }
-
-  function cleanupOldFilesSync(): void {
-    if (!fs || !path) return;
-    const fsSync = fs;
-    const pathSync = path;
-
-    const dir = pathSync.dirname(filePath);
-    const baseName = pathSync.basename(filePath);
-    const ext = pathSync.extname(filePath);
+  // Remove rotated files beyond maxFiles
+  function cleanupOldFiles(): void {
+    const dir = path!.dirname(filePath);
+    const baseName = path!.basename(filePath);
+    const ext = path!.extname(filePath);
     const prefix = baseName.slice(0, -ext.length);
 
-    const files = fsSync
+    const files = fs!
       .readdirSync(dir)
       .filter((f) => f.startsWith(prefix) && f !== baseName)
       .map((f) => ({
         name: f,
-        path: pathSync.join(dir, f),
-        mtime: fsSync.statSync(pathSync.join(dir, f)).mtime.getTime(),
+        path: path!.join(dir, f),
+        mtime: fs!.statSync(path!.join(dir, f)).mtime.getTime(),
       }))
       .sort((a, b) => b.mtime - a.mtime);
 
-    // Remove excess files
     while (files.length > maxFiles) {
       const file = files.pop()!;
-      fsSync.unlinkSync(file.path);
+      fs!.unlinkSync(file.path);
     }
+  }
+
+  // Append lines to the file, rotating between lines when due.
+  function appendLines(lines: string[]): void {
+    let chunk = '';
+    const writeChunk = (): void => {
+      if (chunk) {
+        fs!.writeSync(openFile(), chunk);
+        chunk = '';
+      }
+    };
+
+    openFile();
+    for (const line of lines) {
+      if (shouldRotate()) {
+        writeChunk();
+        rotateNow();
+        openFile();
+      }
+      chunk += line;
+      // Counted before it is written, so the size check for the next line sees it.
+      currentSize += Buffer.byteLength(line, 'utf8');
+    }
+    writeChunk();
+  }
+
+  // Write every pending line now (requires fs to be loaded).
+  function drainPending(): void {
+    if (pending.length === 0) return;
+    const batch = pending;
+    pending = [];
+    try {
+      appendLines(batch.map((item) => item.line));
+    } catch (err) {
+      const error = new TransportError(
+        `Failed to write to file: ${err instanceof Error ? err.message : String(err)}`,
+        'file',
+        err instanceof Error ? err : undefined
+      );
+      for (const item of batch) item.reject(error);
+      return;
+    }
+    for (const item of batch) item.resolve();
+  }
+
+  function scheduleDrain(): void {
+    if (drainScheduled) return;
+    drainScheduled = true;
+    queueMicrotask(() => {
+      drainScheduled = false;
+      if (loadSync()) {
+        drainPending();
+        return;
+      }
+      loadAsync().then(drainPending, (err: unknown) => {
+        const batch = pending;
+        pending = [];
+        const error = new TransportError(
+          `Failed to load file system modules: ${err instanceof Error ? err.message : String(err)}`,
+          'file',
+          err instanceof Error ? err : undefined
+        );
+        for (const item of batch) item.reject(error);
+      });
+    });
   }
 
   return {
     name: 'file',
 
-    async write(entry: LogEntry): Promise<void> {
-      // Check rotation
-      if (shouldRotate()) {
-        await performRotation();
-      }
-
-      // Get stream
-      const stream = await ensureStream();
-
-      // Format entry
+    write(entry: LogEntry): Promise<void> {
       const line = formatJson(entry) + '\n';
-      const bytes = Buffer.byteLength(line, 'utf8');
-
-      // Write
-      return new Promise((resolve, reject) => {
-        stream.write(line, (err) => {
-          if (err) {
-            reject(new TransportError(`Failed to write to file: ${err.message}`, 'file', err));
-          } else {
-            currentSize += bytes;
-            resolve();
-          }
-        });
+      return new Promise<void>((resolve, reject) => {
+        pending.push({ line, resolve, reject });
+        scheduleDrain();
       });
     },
 
     writeSync(entry: LogEntry): void {
       // Sync writes are used for error/fatal levels, where losing the log file
       // destination is worse than losing a little performance.
-      if (!fs) {
-        const loaded = loadNodeModulesSync();
-        if (loaded) {
-          fs = loaded.fs;
-          path = loaded.path;
-          zlib = zlib ?? loaded.zlib;
-        }
-      }
-
-      if (!fs || !path) {
-        // No synchronous way to reach fs (old Node, pure ESM). Fall back to
-        // stderr rather than losing the entry, but make the loss visible.
+      if (!loadSync()) {
+        // No synchronous way to reach fs (Node < 20.16 running the ESM build).
+        // Fall back to stderr rather than losing the entry, but make the loss
+        // visible. Lines still pending are written later, so the order in the
+        // file is best effort in this case.
         process.stderr.write(`[file] sync write unavailable, entry sent to stderr: ${formatJson(entry)}\n`);
         return;
       }
 
+      // Lines logged earlier come first.
+      drainPending();
+
+      const line = formatJson(entry) + '\n';
       try {
-        const dir = path.dirname(filePath);
-        if (!fs.existsSync(dir)) {
-          fs.mkdirSync(dir, { recursive: true });
-        }
-
-        // Rotate before writing, exactly like the async path, so a maxSize cap
-        // is honoured for sync (error/fatal) traffic too.
-        if (shouldRotate()) {
-          performRotationSync();
-        }
-
-        const line = formatJson(entry) + '\n';
-        fs.appendFileSync(filePath, line, 'utf8');
-        currentSize += Buffer.byteLength(line, 'utf8');
+        appendLines([line]);
       } catch (err) {
         // If sync write fails, write to stderr as fallback
-        process.stderr.write(formatJson(entry) + '\n');
+        process.stderr.write(line);
         throw new TransportError(
           `Failed to write sync to file: ${err instanceof Error ? err.message : String(err)}`,
           'file',
@@ -349,27 +339,17 @@ export function fileTransport(options: FileTransportOptions): Transport {
     },
 
     async flush(): Promise<void> {
-      // Writable streams have no flush(); an empty write calls back once every
-      // earlier write has been handed to the file. (fs.WriteStream on newer
-      // Node versions has a boolean `flush` option property, which the old
-      // `'flush' in stream` check mistook for a method.)
-      const stream = writeStream;
-      if (stream) {
-        await new Promise<void>((resolve) => {
-          stream.write('', () => resolve());
-        });
-      }
+      if (pending.length === 0) return;
+      await loadAsync();
+      drainPending();
     },
 
     async close(): Promise<void> {
-      if (writeStream) {
-        await new Promise<void>((resolve, reject) => {
-          writeStream!.once('finish', resolve);
-          writeStream!.once('error', reject);
-          writeStream!.end();
-        });
-        writeStream = null;
+      if (pending.length > 0) {
+        await loadAsync();
+        drainPending();
       }
+      if (fs) closeFile();
     },
 
     supports(env: 'node' | 'browser'): boolean {

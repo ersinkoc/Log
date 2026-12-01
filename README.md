@@ -266,8 +266,10 @@ process.on('uncaughtException', (err) => {
 });
 ```
 
-Lines always appear in call order: if earlier async writes to a transport are still
-in flight, a sync entry is queued behind them rather than written ahead of them.
+Lines stay in call order: before writing a sync entry, the file transport writes the
+lines still pending from earlier calls (the console transport writes every line
+immediately). Custom transports keep that order only if their `writeSync()` does the
+same; otherwise it is best effort.
 
 ### Buffering
 

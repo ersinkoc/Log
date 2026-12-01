@@ -2,7 +2,10 @@
  * Regression tests for the 1.1.1 fixes. Each block failed against 1.1.0.
  */
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { pathToFileURL } from 'node:url';
+import { buildSync } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createLogger } from '../../src/logger.js';
@@ -645,7 +648,20 @@ describe('pretty output shows every extra field (1.1.1)', () => {
 });
 
 describe('write order (1.1.1)', () => {
-  it('error/fatal do not overtake earlier async writes', async () => {
+  it('error/fatal are still written synchronously when nothing is in flight', () => {
+    const written: string[] = [];
+    const transport: Transport = {
+      name: 't',
+      write: () => Promise.resolve(),
+      writeSync: (entry) => {
+        written.push(entry.msg);
+      },
+    };
+    createLogger({ transports: [transport] }).error('now');
+    expect(written).toEqual(['now']);
+  });
+
+  it('error/fatal are written immediately, even while earlier async writes are in flight', () => {
     const written: string[] = [];
     const slow: Transport = {
       name: 'slow',
@@ -662,45 +678,16 @@ describe('write order (1.1.1)', () => {
     };
     const log = createLogger({ transports: [slow] });
     log.info('a');
-    log.error('b');
-    log.info('c');
-    log.fatal('d');
-    await log.flush();
-    expect(written).toEqual(['a', 'b', 'c', 'd']);
+    log.fatal('b');
+    // Durable before the call returns; ordering is this transport's job.
+    expect(written).toEqual(['b']);
   });
 
-  it('error/fatal are still written synchronously when nothing is in flight', () => {
+  it('sync levels use write() on transports without writeSync', () => {
     const written: string[] = [];
-    const transport: Transport = {
-      name: 't',
-      write: () => Promise.resolve(),
-      writeSync: (entry) => {
-        written.push(entry.msg);
-      },
-    };
-    createLogger({ transports: [transport] }).error('now');
+    const log = createLogger({ transports: [{ name: 't', write: (entry) => void written.push(entry.msg) }] });
+    log.error('now');
     expect(written).toEqual(['now']);
-  });
-
-  it('a queued sync write falls back to write() on transports without writeSync', async () => {
-    const written: string[] = [];
-    let release!: () => void;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const transport: Transport = {
-      name: 't',
-      write: async (entry) => {
-        if (entry.msg === 'a') await gate;
-        written.push(entry.msg);
-      },
-    };
-    const log = createLogger({ transports: [transport] });
-    log.info('a');
-    log.error('b');
-    release();
-    await log.flush();
-    expect(written).toEqual(['a', 'b']);
   });
 
   it('reports transports that throw synchronously', () => {
@@ -739,11 +726,45 @@ describe('write order (1.1.1)', () => {
       log.info('a');
       log.error('b');
       log.info('c');
+      log.warn('d');
+      log.fatal('e');
       await log.close();
       const lines = readFileSync(file, 'utf8').trim().split('\n');
-      expect(lines.map((line) => (JSON.parse(line) as LogEntry).msg)).toEqual(['a', 'b', 'c']);
+      expect(lines.map((line) => (JSON.parse(line) as LogEntry).msg)).toEqual(['a', 'b', 'c', 'd', 'e']);
       // flush() used to fail with "writeStream.flush is not a function"
       expect(errors).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("info('a'); fatal('b'); process.exit(1) leaves both lines in the file, in order", () => {
+    const dir = mkdtempSync(join(tmpdir(), 'oxog-log-exit-'));
+    try {
+      const file = join(dir, 'app.log');
+      const script = join(dir, 'exit.mjs');
+      // Bundle the current source so the child runs exactly this code.
+      const bundle = join(dir, 'log.mjs');
+      buildSync({ entryPoints: [join(process.cwd(), 'src/index.ts')], bundle: true, platform: 'node', format: 'esm', outfile: bundle, logLevel: 'silent' });
+      const loggerUrl = pathToFileURL(bundle).href;
+      writeFileSync(
+        script,
+        [
+          `import { createLogger, fileTransport } from ${JSON.stringify(loggerUrl)};`,
+          `const log = createLogger({ transports: [fileTransport({ path: ${JSON.stringify(file)} })] });`,
+          "log.info('a');",
+          "log.warn('a2');",
+          "log.fatal('b');",
+          'process.exit(1);',
+        ].join('\n')
+      );
+      const result = spawnSync(process.execPath, [script], {
+        cwd: process.cwd(),
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(1);
+      const lines = readFileSync(file, 'utf8').trim().split('\n');
+      expect(lines.map((line) => (JSON.parse(line) as LogEntry).msg)).toEqual(['a', 'a2', 'b']);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

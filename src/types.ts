@@ -155,6 +155,10 @@ export interface Transport {
    * Write a log entry synchronously (blocking).
    * Used for fatal/error logs to ensure they are written before process exit.
    * Falls back to write() if not implemented.
+   *
+   * To keep lines in call order, it should first write (synchronously)
+   * anything accepted by write() and not yet written, as `fileTransport` does.
+   * Otherwise ordering against earlier async lines is best effort.
    */
   writeSync?(entry: LogEntry): void;
 
@@ -276,9 +280,10 @@ export interface LoggerOptions {
   /**
    * Sync/async mode per level.
    * Sync mode writes the entry before the call returns (via the transport's
-   * `writeSync()` when it has one). If earlier entries are still being written
-   * to that transport, the sync entry is queued behind them instead, so lines
-   * always appear in call order.
+   * `writeSync()` when it has one), so it survives an immediate
+   * `process.exit()`. The console and file transports first write anything
+   * logged earlier that is still pending, so lines stay in call order; for
+   * other transports the order of mixed sync/async lines is best effort.
    * @default { fatal: true, error: true }
    */
   sync?: Partial<Record<LogLevelName, boolean>>;

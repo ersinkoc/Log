@@ -47,8 +47,8 @@ export function Transports() {
       </table>
       <p>
         When <code>transports</code> is empty or omitted, the logger uses <code>{"consoleTransport({ colors, format, timestamp })"}</code>{' '}
-        with the logger's options. Transports that do not support the current runtime are skipped. Each transport receives
-        entries in call order, also when synchronous error/fatal writes mix with asynchronous ones.
+        with the logger's options. Transports that do not support the current runtime are skipped. The console and file
+        transports keep lines in call order, also when synchronous error/fatal writes mix with asynchronous ones.
       </p>
 
       <h2>Console Transport</h2>

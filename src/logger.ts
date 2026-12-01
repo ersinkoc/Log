@@ -397,9 +397,8 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
 
     if (closed) return;
 
-    // Sync levels are written before this call returns (unless earlier writes
-    // to the same transport are still in flight, in which case they are queued
-    // behind them to keep call order).
+    // Sync levels are written before this call returns. Transports keep them
+    // after earlier lines by writing pending data first in writeSync().
     sink.write(entry, shouldSync(levelName), emitTransportError);
   }
 

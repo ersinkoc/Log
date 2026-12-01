@@ -55,7 +55,7 @@ const log = createLogger({ level: 'debug' });`}
               <td><code>sync</code></td>
               <td><code>{'Partial<Record<LogLevelName, boolean>>'}</code></td>
               <td><code>{'{ error: true, fatal: true }'}</code></td>
-              <td>Levels written synchronously (queued behind writes still in flight, so lines keep call order)</td>
+              <td>Levels written synchronously; console and file keep earlier lines first</td>
             </tr>
             <tr>
               <td><code>plugins</code></td>
