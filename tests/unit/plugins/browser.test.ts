@@ -23,7 +23,7 @@ function installPlugin(options = {}) {
     init: async () => {},
     destroy: async () => {},
   };
-  plugin.install(mockKernel);
+  plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
   return { plugin, ctx, mockKernel };
 }
 
@@ -40,7 +40,7 @@ describe('browserPlugin', () => {
 
   it('should install without error', () => {
     const { plugin, mockKernel } = installPlugin();
-    expect(() => plugin.install(mockKernel)).not.toThrow();
+    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
   });
 
   it('should accept styled option', () => {

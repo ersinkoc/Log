@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { levelPlugin, isLevelEnabled, getLevelName, setLevel, parseLevel } from '../../../src/plugins/core/level.js';
-import type { LogContext } from '../../../src/types.js';
+import type { LogContext, LogLevelName } from '../../../src/types.js';
 import { LOG_LEVELS } from '../../../src/constants.js';
 
 describe('levelPlugin', () => {
@@ -23,7 +23,7 @@ describe('levelPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.level).toBe(LOG_LEVELS.info);
   });
 
@@ -40,7 +40,7 @@ describe('levelPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.level).toBe(LOG_LEVELS.debug);
   });
 });
@@ -72,7 +72,7 @@ describe('getLevelName', () => {
   });
 
   it('should default to info for unknown level', () => {
-    expect(getLevelName({ level: 999 } as LogContext)).toBe('info');
+    expect(getLevelName({ level: 999 } as unknown as LogContext)).toBe('info');
   });
 });
 
@@ -141,7 +141,7 @@ describe('level plugin prototype-key safety (F18)', () => {
   });
 
   it('parseLevel still falls back to info for unknown keys', () => {
-    expect(parseLevel('constructor')).toBe(LOG_LEVELS.info);
+    expect(parseLevel('constructor' as LogLevelName)).toBe(LOG_LEVELS.info);
     expect(parseLevel('nope' as any)).toBe(LOG_LEVELS.info);
   });
 

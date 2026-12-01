@@ -1,17 +1,17 @@
 import { describe, it, expect } from 'vitest';
-import { getSourceLocation, extractFileName, getCallerLocation, formatLocation } from '../../../src/utils/source.js';
+import { getSourceLocation, extractFileName, getCallerLocation, formatLocation, type SourceLocation } from '../../../src/utils/source.js';
 
 describe('source', () => {
   describe('getSourceLocation', () => {
     it('should return source location', () => {
       const location = getSourceLocation();
       expect(typeof location).toBe('object');
-      expect(typeof location.file).toBe('string');
+      expect(typeof location?.file).toBe('string');
     });
 
     it('should return file property', () => {
       const location = getSourceLocation();
-      expect(location.file).toBeDefined();
+      expect(location?.file).toBeDefined();
     });
   });
 
@@ -77,7 +77,7 @@ describe('source', () => {
     });
 
     it('should handle missing line/column', () => {
-      const formatted = formatLocation({ file: 'test.ts' });
+      const formatted = formatLocation({ file: 'test.ts' } as SourceLocation);
       expect(formatted).toBe('test.ts');
     });
   });

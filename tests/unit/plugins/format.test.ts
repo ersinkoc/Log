@@ -22,7 +22,7 @@ describe('formatPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.format).toBeDefined();
   });
 
@@ -39,7 +39,7 @@ describe('formatPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.format).toBe('pretty');
   });
 
@@ -56,7 +56,7 @@ describe('formatPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(['json', 'pretty']).toContain(ctx.format);
   });
 });

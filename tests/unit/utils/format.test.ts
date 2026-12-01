@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { formatJson, formatPretty, safeStringify, formatTime, formatIso, formatDuration, formatBytes, truncate, indent } from '../../../src/utils/format.js';
-import type { LogEntry } from '../../../src/types.js';
+import type { LogEntry, LogLevel } from '../../../src/types.js';
 
 describe('format', () => {
   const mockEntry: LogEntry = {
@@ -156,7 +156,7 @@ describe('format', () => {
 
     it('should handle unknown level color', () => {
       const entry: LogEntry = {
-        level: 25,
+        level: 25 as LogLevel,
         levelName: 'custom' as any,
         time: 1705294800000,
         msg: 'test',

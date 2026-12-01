@@ -132,10 +132,10 @@ describe('httpTransport', () => {
       circular.self = circular;
 
       await transport.write(circular);
-      await transport.flush?.().catch(() => undefined);
+      await Promise.resolve(transport.flush?.()).catch(() => undefined);
 
       for (let i = 0; i < 5; i++) await transport.write(makeEntry(`good ${i}`));
-      await transport.flush?.().catch(() => undefined);
+      await Promise.resolve(transport.flush?.()).catch(() => undefined);
 
       expect(batches.reduce((sum, n) => sum + n, 0)).toBeGreaterThanOrEqual(5);
     });
@@ -191,7 +191,7 @@ describe('httpTransport', () => {
       await transport.write(entry('buffered-1'));
       await transport.write(entry('buffered-2'));
 
-      const closing = transport.close();
+      const closing = transport.close!();
       release();
       await pending;
       await closing;
@@ -212,7 +212,7 @@ describe('httpTransport', () => {
 
       const transport = httpTransport({ url: 'http://example.com/log', batch: 10, interval: 0, retry: 0 });
       const entry: LogEntry = { level: 30, levelName: 'info', time: Date.now(), msg: 'doomed' };
-      await transport.write(entry).catch(() => undefined);
+      await Promise.resolve(transport.write(entry)).catch(() => undefined);
 
       // Regression guard: draining must be bounded, or a failing endpoint makes
       // close() hang forever because each attempt re-queues its batch.

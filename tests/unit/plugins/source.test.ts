@@ -23,7 +23,7 @@ describe('sourcePlugin', () => {
       destroy: async () => {},
     };
 
-    expect(() => plugin.install(mockKernel)).not.toThrow();
+    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
   });
 
   it('should accept depth option', () => {
@@ -44,7 +44,7 @@ describe('sourcePlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.source).toBe(true);
   });
 
@@ -345,7 +345,7 @@ describe('source plugin call-site resolution (F19)', () => {
   });
 
   it('addSourceLocation() defaults to the immediate caller', () => {
-    const entry = addSourceLocation({ level: 30, msg: 'x' });
+    const entry = addSourceLocation({ level: 30, msg: 'x' } as LogEntry);
     expect(entry.file).toBe(SELF);
     expect(typeof entry.line).toBe('number');
   });

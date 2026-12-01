@@ -276,7 +276,7 @@ describe('fileTransport', () => {
       const target = path.join(testDir, 'sync.log');
       const transport = fileTransport({ path: target });
 
-      transport.writeSync(syncEntry('critical failure'));
+      transport.writeSync!(syncEntry('critical failure'));
 
       expect(fs.existsSync(target)).toBe(true);
       expect(fs.readFileSync(target, 'utf8')).toContain('critical failure');
@@ -286,7 +286,7 @@ describe('fileTransport', () => {
       const target = path.join(testDir, 'deeply', 'nested', 'sync.log');
       const transport = fileTransport({ path: target });
 
-      transport.writeSync(syncEntry('nested target'));
+      transport.writeSync!(syncEntry('nested target'));
 
       expect(fs.existsSync(target)).toBe(true);
       expect(fs.readFileSync(target, 'utf8')).toContain('nested target');
@@ -297,7 +297,7 @@ describe('fileTransport', () => {
       const transport = fileTransport({ path: target });
 
       for (let i = 0; i < 5; i++) {
-        transport.writeSync(syncEntry(`entry ${i}`));
+        transport.writeSync!(syncEntry(`entry ${i}`));
       }
 
       const lines = fs.readFileSync(target, 'utf8').trim().split('\n');
@@ -311,7 +311,7 @@ describe('fileTransport', () => {
       const transport = fileTransport({ path: target, maxSize: '1KB', maxFiles: 3 });
 
       for (let i = 0; i < 20; i++) {
-        transport.writeSync(syncEntry(`${i}:` + 'x'.repeat(400)));
+        transport.writeSync!(syncEntry(`${i}:` + 'x'.repeat(400)));
       }
 
       expect(fs.statSync(target).size).toBeLessThanOrEqual(1024);
@@ -326,7 +326,7 @@ describe('fileTransport', () => {
       const transport = fileTransport({ path: target });
 
       for (let i = 0; i < 10; i++) {
-        transport.writeSync(syncEntry(`x${i}`));
+        transport.writeSync!(syncEntry(`x${i}`));
       }
 
       expect(fs.readdirSync(testDir).filter((f) => f.startsWith('norotate'))).toHaveLength(1);
@@ -337,7 +337,7 @@ describe('fileTransport', () => {
       const transport = fileTransport({ path: target, maxSize: '512B', maxFiles: 3, compress: true });
 
       for (let i = 0; i < 8; i++) {
-        transport.writeSync(syncEntry(`${i}:` + 'x'.repeat(200)));
+        transport.writeSync!(syncEntry(`${i}:` + 'x'.repeat(200)));
       }
 
       const files = fs.readdirSync(testDir).filter((f) => f.startsWith('zipped.'));

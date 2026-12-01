@@ -22,7 +22,7 @@ describe('timestampPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.timestamp).toBe(true);
   });
 
@@ -39,7 +39,7 @@ describe('timestampPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.timestamp).toBe(false);
   });
 });

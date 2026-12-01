@@ -1,10 +1,10 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, type MockInstance } from 'vitest';
 import { consoleTransport } from '../../../src/transports/console.js';
-import type { LogEntry } from '../../../src/types.js';
+import type { LogEntry, LogLevel } from '../../../src/types.js';
 
 describe('consoleTransport', () => {
-  let stdoutSpy: ReturnType<typeof vi.spyOn>;
-  let stderrSpy: ReturnType<typeof vi.spyOn>;
+  let stdoutSpy: MockInstance<typeof process.stdout.write>;
+  let stderrSpy: MockInstance<typeof process.stderr.write>;
 
   beforeEach(() => {
     stdoutSpy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
@@ -222,7 +222,7 @@ describe('consoleTransport', () => {
     it('should fallback to default colors for unknown levels', () => {
       const transport = consoleTransport({ colors: true });
       const entry: LogEntry = {
-        level: 25,
+        level: 25 as LogLevel,
         levelName: 'custom' as any,
         time: Date.now(),
         msg: 'custom level test',

@@ -23,7 +23,7 @@ describe('bufferPlugin', () => {
       destroy: async () => {},
     };
 
-    expect(() => plugin.install(mockKernel)).not.toThrow();
+    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
   });
 
   it('should accept size option', () => {
@@ -51,7 +51,7 @@ describe('bufferPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.buffer).toEqual([]);
     expect(ctx.bufferOptions.size).toBe(50);
   });
@@ -73,7 +73,7 @@ describe('bufferPlugin', () => {
       destroy: async () => {},
     };
 
-    plugin.install(mockKernel);
+    plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0]);
     expect(ctx.flushTimerId).toBeDefined();
 
     // Clean up
