@@ -32,7 +32,7 @@ interface ReplacerFrame {
 
 /** Drop frames for objects we have already left. */
 function unwindStack(stack: ReplacerFrame[], holder: unknown): void {
-  while (stack.length > 0 && stack[stack.length - 1].value !== holder) {
+  while (stack.length > 0 && stack[stack.length - 1]!.value !== holder) {
     stack.pop();
   }
 }

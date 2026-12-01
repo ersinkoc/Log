@@ -19,3 +19,6 @@ website/.env
 .claude/
 .freebuff/
 .temp_files/
+
+# Copies of @oxog declarations made by tsup.config.ts for bundling
+.oxog-dts/

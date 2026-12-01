@@ -55,7 +55,7 @@ export function compileRedaction(paths: readonly string[]): CompiledRedaction {
 
     if (segments.length === 0) continue;
     if (segments.length === 1 && segments[0] !== '*') {
-      anywhere.add(segments[0]);
+      anywhere.add(segments[0]!);
     } else {
       anchored.push(segments);
     }
@@ -118,8 +118,8 @@ class Walker {
     const next: State[] = [];
     let matched = false;
     for (const [pattern, position] of states) {
-      const segments = this.compiled.anchored[pattern];
-      const segment = segments[position];
+      const segments = this.compiled.anchored[pattern]!;
+      const segment = segments[position]!;
       if (segment === '*' || segment === key) {
         if (position + 1 === segments.length) matched = true;
         else next.push([pattern, position + 1]);
@@ -138,8 +138,8 @@ class Walker {
     const key = String(index);
     for (const state of states) {
       const [pattern, position] = state;
-      const segments = this.compiled.anchored[pattern];
-      const segment = segments[position];
+      const segments = this.compiled.anchored[pattern]!;
+      const segment = segments[position]!;
       if (segment === '*' || INDEX.test(segment)) {
         if (segment === '*' || segment === key) {
           if (position + 1 === segments.length) matched = true;

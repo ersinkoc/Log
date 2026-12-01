@@ -7,6 +7,9 @@
  * @packageDocumentation
  */
 
+import type * as FsModule from 'fs';
+import type * as PathModule from 'path';
+import type * as ZlibModule from 'zlib';
 import type { Transport, LogEntry, FileTransportOptions } from '../types.js';
 import { formatJson } from '../utils/format.js';
 import { isNode } from '../utils/env.js';
@@ -24,20 +27,20 @@ import { TransportError, EnvironmentError } from '../errors.js';
  * synchronously.
  */
 function loadNodeModulesSync(): {
-  fs: typeof import('fs');
-  path: typeof import('path');
-  zlib: typeof import('zlib') | null;
+  fs: typeof FsModule;
+  path: typeof PathModule;
+  zlib: typeof ZlibModule | null;
 } | null {
   // CJS build: `require` is in scope.
   const req = (globalThis as { require?: (id: string) => unknown }).require;
   if (typeof req === 'function') {
     const resolve = req;
     return {
-      fs: resolve('fs') as typeof import('fs'),
-      path: resolve('path') as typeof import('path'),
+      fs: resolve('fs') as typeof FsModule,
+      path: resolve('path') as typeof PathModule,
       zlib: (() => {
         try {
-          return resolve('zlib') as typeof import('zlib');
+          return resolve('zlib') as typeof ZlibModule;
         } catch {
           return null;
         }
@@ -51,11 +54,11 @@ function loadNodeModulesSync(): {
   ).getBuiltinModule;
   if (typeof getBuiltinModule === 'function') {
     return {
-      fs: getBuiltinModule('fs') as typeof import('fs'),
-      path: getBuiltinModule('path') as typeof import('path'),
+      fs: getBuiltinModule('fs') as typeof FsModule,
+      path: getBuiltinModule('path') as typeof PathModule,
       zlib: (() => {
         try {
-          return getBuiltinModule('zlib') as typeof import('zlib');
+          return getBuiltinModule('zlib') as typeof ZlibModule;
         } catch {
           return null;
         }
@@ -100,9 +103,9 @@ export function fileTransport(options: FileTransportOptions): Transport {
 
   // Node.js built-ins: loaded synchronously where possible (CJS, Node >= 20.16
   // / 22.3 ESM), otherwise by dynamic import before the first write.
-  let fs: typeof import('fs') | null = null;
-  let path: typeof import('path') | null = null;
-  let zlib: typeof import('zlib') | null = null;
+  let fs: typeof FsModule | null = null;
+  let path: typeof PathModule | null = null;
+  let zlib: typeof ZlibModule | null = null;
 
   // File state
   let fd: number | null = null;

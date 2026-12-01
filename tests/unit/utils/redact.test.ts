@@ -82,8 +82,8 @@ describe('redact', () => {
       const arr = [{ secret: 'a' }, { secret: 'b' }];
       const obj = { items: arr };
       const result = redactFields(obj, ['items.[*].secret']);
-      expect(result.items[0].secret).toBe('[REDACTED]');
-      expect(result.items[1].secret).toBe('[REDACTED]');
+      expect(result.items[0]!.secret).toBe('[REDACTED]');
+      expect(result.items[1]!.secret).toBe('[REDACTED]');
     });
 
     it('should handle array index notation at terminal', () => {
@@ -269,7 +269,7 @@ describe('redact', () => {
         ['user.password', 'rows.[*].token']
       );
       expect(result.user.password).toBe('[REDACTED]');
-      expect(result.rows[0].token).toBe('[REDACTED]');
+      expect(result.rows[0]!.token).toBe('[REDACTED]');
       expect(result.user.name).toBe('a');
     });
   });

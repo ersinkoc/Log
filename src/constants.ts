@@ -190,7 +190,7 @@ export function parseSize(size: string): number {
     throw new Error(`Invalid size format: ${size}`);
   }
 
-  const value = parseFloat(match[1]);
+  const value = parseFloat(match[1]!);
   const unit = (match[2] || 'B').toUpperCase();
 
   const units: Record<string, number> = {
@@ -219,7 +219,7 @@ export function parseRotation(rotation: string): number {
     throw new Error(`Invalid rotation format: ${rotation}`);
   }
 
-  const value = parseInt(match[1], 10);
+  const value = parseInt(match[1]!, 10);
   const unit = (match[2] || 's').toLowerCase();
 
   const units: Record<string, number> = {

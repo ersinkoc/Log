@@ -202,6 +202,8 @@ const log = createLogger({
 
 ### Custom Plugin
 
+The `Plugin` interface comes from `@oxog/types`. `@oxog/log` bundles it and installs no dependencies, so add it as a dev dependency for its types: `npm install -D @oxog/types`.
+
 ```typescript
 import type { Plugin } from '@oxog/types';
 

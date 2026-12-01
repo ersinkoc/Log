@@ -98,7 +98,7 @@ describe('consoleTransport', () => {
 
       void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
-      const output = stdoutSpy.mock.calls[0][0];
+      const output = stdoutSpy.mock.calls[0]![0];
       expect(output).toContain('TRACE');
     });
 
@@ -141,7 +141,7 @@ describe('consoleTransport', () => {
 
       void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
-      const output = stdoutSpy.mock.calls[0][0];
+      const output = stdoutSpy.mock.calls[0]![0];
       expect(output).toContain('app.ts:42');
     });
 
@@ -157,7 +157,7 @@ describe('consoleTransport', () => {
 
       void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
-      const output = stdoutSpy.mock.calls[0][0];
+      const output = stdoutSpy.mock.calls[0]![0];
       expect(output).toContain('app.ts');
     });
 
@@ -174,7 +174,7 @@ describe('consoleTransport', () => {
 
       void transport.write(entry);
       expect(stdoutSpy).toHaveBeenCalled();
-      const output = stdoutSpy.mock.calls[0][0];
+      const output = stdoutSpy.mock.calls[0]![0];
       expect(output).toContain('userId');
     });
 
@@ -194,7 +194,7 @@ describe('consoleTransport', () => {
 
       void transport.write(entry);
       expect(stderrSpy).toHaveBeenCalled();
-      const output = stderrSpy.mock.calls[0][0];
+      const output = stderrSpy.mock.calls[0]![0];
       expect(output).toContain('Error: Test error');
     });
   });

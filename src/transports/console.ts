@@ -232,12 +232,12 @@ function writeToBrowserConsole(entry: LogEntry, styled: boolean): void {
 
     const extra = getExtraFields(entry);
     if (Object.keys(extra).length > 0) {
-      consoleObj[method](label, styles, entry.msg, extra);
+      consoleObj[method]!(label, styles, entry.msg, extra);
     } else {
-      consoleObj[method](label, styles, entry.msg);
+      consoleObj[method]!(label, styles, entry.msg);
     }
   } else {
-    consoleObj[method](`[${entry.levelName.toUpperCase()}]`, entry.msg, entry);
+    consoleObj[method]!(`[${entry.levelName.toUpperCase()}]`, entry.msg, entry);
   }
 }
 

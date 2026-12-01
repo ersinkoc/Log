@@ -31,7 +31,7 @@ interface StringifyFrame {
 }
 
 function unwindStack(stack: StringifyFrame[], holder: unknown): void {
-  while (stack.length > 0 && stack[stack.length - 1].value !== holder) {
+  while (stack.length > 0 && stack[stack.length - 1]!.value !== holder) {
     stack.pop();
   }
 }

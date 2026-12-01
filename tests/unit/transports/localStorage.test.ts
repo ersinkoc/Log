@@ -86,7 +86,7 @@ describe('localStorageTransport (browser behaviour)', () => {
 
     const logs = readLogs('app-logs');
     expect(logs.length).toBeGreaterThan(0);
-    expect(logs[logs.length - 1].msg).toBe('e8');
+    expect(logs[logs.length - 1]!.msg).toBe('e8');
     expect(getStorageUsage('app-logs')).toBeLessThanOrEqual(200);
   });
 
@@ -127,7 +127,7 @@ describe('localStorageTransport (browser behaviour)', () => {
 
     const logs = readLogs('lvl');
     expect(logs).toHaveLength(1);
-    expect(logs[0].msg).toBe('error one');
+    expect(logs[0]!.msg).toBe('error one');
   });
 
   it('should round trip through readLogs and clearLogs', () => {

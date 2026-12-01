@@ -84,7 +84,7 @@ describe('format and colors (1.1.1)', () => {
     createLogger({ format: 'json', colors: true }).info('hi');
     const [line] = output.lines();
     expect(line).not.toMatch(ANSI);
-    expect(JSON.parse(line)).toMatchObject({ msg: 'hi', levelName: 'info' });
+    expect(JSON.parse(line!)).toMatchObject({ msg: 'hi', levelName: 'info' });
   });
 
   it("format: 'pretty' with colors: false writes a plain readable line", () => {
@@ -100,7 +100,7 @@ describe('format and colors (1.1.1)', () => {
     });
     const [line] = output.lines();
     expect(line).not.toMatch(ANSI);
-    expect(JSON.parse(line)).toMatchObject({ msg: 'hi' });
+    expect(JSON.parse(line!)).toMatchObject({ msg: 'hi' });
   });
 
   it('default logger colors the line under FORCE_COLOR', () => {
@@ -137,7 +137,7 @@ describe('format and colors (1.1.1)', () => {
       msg: 'p',
     });
     const [json, pretty] = output.lines();
-    expect(JSON.parse(json)).toMatchObject({ msg: 'j' });
+    expect(JSON.parse(json!)).toMatchObject({ msg: 'j' });
     expect(pretty).toBe('INFO  p');
   });
 });
@@ -222,14 +222,14 @@ describe('redaction (1.1.1)', () => {
     const data = { password: 's', nested: { password: 'n' }, list: [{ password: 'l' }] };
     createLogger({ transports: [mem], redact: ['password'] }).info(data);
     expect(data).toEqual({ password: 's', nested: { password: 'n' }, list: [{ password: 'l' }] });
-    expect(mem.entries[0].nested).not.toBe(data.nested);
+    expect(mem.entries[0]!.nested).not.toBe(data.nested);
   });
 
   it('shares untouched subtrees instead of copying them', () => {
     const mem = memory();
     const untouched = { a: 1, list: [1, 2], when: new Date(0) };
     createLogger({ transports: [mem], redact: ['password'] }).info({ untouched, password: 'x' });
-    expect(mem.entries[0].untouched).toBe(untouched);
+    expect(mem.entries[0]!.untouched).toBe(untouched);
   });
 
   it('never leaks through a reference back to a redacted ancestor', () => {
@@ -238,11 +238,11 @@ describe('redaction (1.1.1)', () => {
     data.self = data;
     data.child = { parent: data };
     createLogger({ transports: [mem], redact: ['password'] }).info(data);
-    const entry = mem.entries[0];
+    const entry = mem.entries[0]!;
     expect(entry.password).toBe('[REDACTED]');
     expect((entry.self as Record<string, unknown>).password).toBe('[REDACTED]');
     expect((entry.self as Record<string, unknown>).self).toBe('[Circular]');
-    const parent = (entry.child as Record<string, Record<string, unknown>>).parent;
+    const parent = (entry.child as Record<string, Record<string, unknown>>).parent!;
     expect(parent.password).toBe('[REDACTED]');
     expect(parent.child).toBe('[Circular]');
     expect(JSON.stringify(entry)).not.toContain('"s"');
@@ -267,11 +267,11 @@ describe('redaction (1.1.1)', () => {
       untouchedSet: new Set([1]),
       bytes: new Uint8Array([1]),
     });
-    const entry = mem.entries[0];
+    const entry = mem.entries[0]!;
     expect(entry.error).toMatchObject({ name: 'Error', message: 'boom', password: '[REDACTED]' });
     expect((entry.map as Map<string, unknown>).get('password')).toBe('[REDACTED]');
     expect((entry.map as Map<string, unknown>).get('ok')).toBe(1);
-    expect([...(entry.set as Set<Record<string, unknown>>)][0]).toEqual({ password: '[REDACTED]' });
+    expect([...(entry.set as Set<Record<string, unknown>>)][0]!).toEqual({ password: '[REDACTED]' });
     expect(error.password).toBe('e');
   });
 
@@ -282,7 +282,7 @@ describe('redaction (1.1.1)', () => {
       'hello'
     );
     expect(mem.entries[0]).toMatchObject({ level: 30, levelName: 'info', msg: 'hello', meta: { level: '[REDACTED]' } });
-    expect(typeof mem.entries[0].time).toBe('number');
+    expect(typeof mem.entries[0]!.time).toBe('number');
   });
 
   it('redacts bindings and child logger context', () => {
@@ -299,7 +299,7 @@ describe('redaction (1.1.1)', () => {
       const log = createLogger({ colors: false, redact: ['password'] });
       log.on('log', (entry) => seen.push(entry));
       log.info({ password: 's' });
-      expect(seen[0].password).toBe('[REDACTED]');
+      expect(seen[0]!.password).toBe('[REDACTED]');
       expect(output.lines()[0]).toContain('"password":"[REDACTED]"');
       expect(output.lines()[0]).not.toContain('"s"');
     } finally {
@@ -365,7 +365,7 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
       createLogger({ timestamp: false, colors: false }).info('json');
       createLogger({ timestamp: false, format: 'pretty', colors: false }).info('pretty');
       const [json, pretty] = output.lines();
-      expect(JSON.parse(json)).not.toHaveProperty('time');
+      expect(JSON.parse(json!)).not.toHaveProperty('time');
       expect(pretty).toBe('INFO  pretty');
     } finally {
       output.restore();
@@ -375,7 +375,7 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
   it('source: true adds the file and line of the logging call', () => {
     const mem = memory();
     const log = createLogger({ transports: [mem], source: true, level: 'debug' });
-    const expectedLine = Number(new Error().stack!.split('\n')[1].match(/:(\d+):\d+\)?$/)![1]) + 1;
+    const expectedLine = Number(new Error().stack!.split('\n')[1]!.match(/:(\d+):\d+\)?$/)![1]!) + 1;
     log.info('here');
     log.time('t');
     log.timeEnd('t');
@@ -404,13 +404,13 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
       plugins: [sourcePlugin({ includeColumn: true, includeFullPath: true })],
     });
     log.info('x');
-    expect(mem.entries[0].file).toMatch(/[\\/]tests[\\/]unit[\\/]regressions-1\.1\.1\.test\.ts$/);
-    expect(typeof mem.entries[0].column).toBe('number');
+    expect(mem.entries[0]!.file).toMatch(/[\\/]tests[\\/]unit[\\/]regressions-1\.1\.1\.test\.ts$/);
+    expect(typeof mem.entries[0]!.column).toBe('number');
 
     const wrapped = memory();
     const inner = createLogger({ transports: [wrapped], plugins: [sourcePlugin({ depth: 1 })] });
     const logVia = (msg: string): void => inner.info(msg);
-    const callLine = Number(new Error().stack!.split('\n')[1].match(/:(\d+):\d+\)?$/)![1]) + 1;
+    const callLine = Number(new Error().stack!.split('\n')[1]!.match(/:(\d+):\d+\)?$/)![1]!) + 1;
     logVia('wrapped');
     expect(wrapped.entries[0]).toMatchObject({ line: callLine });
   });
@@ -447,9 +447,9 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
       .withCorrelation()
       .info('x');
     createLogger({ transports: [c] }).withCorrelation().info('x');
-    expect(a.entries[0].correlationId).toMatch(/^req_/);
-    expect(b.entries[0].correlationId).toBe('GEN-1');
-    expect(c.entries[0].correlationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
+    expect(a.entries[0]!.correlationId).toMatch(/^req_/);
+    expect(b.entries[0]!.correlationId).toBe('GEN-1');
+    expect(c.entries[0]!.correlationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
   });
 });
 

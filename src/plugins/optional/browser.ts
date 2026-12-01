@@ -115,12 +115,12 @@ export function writeToBrowserConsole(entry: LogEntry, styled = true): void {
     } = entry;
 
     if (Object.keys(extra).length > 0) {
-      consoleObj[method](label, styles, msg, extra);
+      consoleObj[method]!(label, styles, msg, extra);
     } else {
-      consoleObj[method](label, styles, msg);
+      consoleObj[method]!(label, styles, msg);
     }
   } else {
-    consoleObj[method](`[${entry.levelName.toUpperCase()}]`, entry.msg, entry);
+    consoleObj[method]!(`[${entry.levelName.toUpperCase()}]`, entry.msg, entry);
   }
 }
 

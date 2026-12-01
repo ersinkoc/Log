@@ -1,21 +1,9 @@
 {
   "extends": "./tsconfig.json",
   "compilerOptions": {
-    "noEmit": true,
-    "types": [
-      "node",
-      "vitest/globals"
-    ],
-    "rootDir": "."
+    "types": ["node", "vitest/globals"]
   },
-  "include": [
-    "src/**/*",
-    "tests/**/*"
-  ],
-  "exclude": [
-    "node_modules",
-    "dist",
-    "tests/package-import.mts",
-    "tests/package-require.cts"
-  ]
+  "include": ["src/**/*", "tests/**/*"],
+  // Type-checked against the packed archive by scripts/check-package.mjs
+  "exclude": ["node_modules", "dist", "tests/package"]
 }

@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Changed
+- No runtime dependencies: `@oxog/plugin`, `@oxog/emitter`, `@oxog/pigment` and `@oxog/types` are bundled into the build, JavaScript and type declarations alike, so installing `@oxog/log` installs nothing else. The bundled versions are the current releases (`@oxog/plugin` 1.1.1, `@oxog/emitter` 1.2.1, `@oxog/pigment` 1.1.1, `@oxog/types` 1.1.2), the same ones a fresh install of 1.1.1 resolved to. The public API is unchanged, and Log's declarations now contain the types they used from those packages.
+- Bundled classes are separate copies, which matters only when you mix Log with those packages directly:
+  - `LogContext.emitter` is typed with Log's own copy of the `Emitter` class. Because that class has private members, an `Emitter` from `@oxog/emitter` and Log's are not assignable to each other in TypeScript (and `instanceof Emitter` from `@oxog/emitter` is false at runtime). Use the emitter through `context.emitter` / `logger.on()` rather than mixing the two.
+  - Errors thrown by the bundled plugin kernel (for example, registering a plugin name twice) are instances of a bundled copy of `PluginError`, so `instanceof` against `PluginError` (or `isPluginError()`) from `@oxog/types` is false for them; check `error.name === 'PluginError'` or `error.code === 'PLUGIN_ERROR'`. Log's own `PluginError` export is unaffected.
+  - `@oxog/types` is no longer installed with Log. Custom plugins that import `Plugin` from `@oxog/types` (as the README shows) need it as a dev dependency: `npm install -D @oxog/types`. The interfaces are structural, so such plugins work with `logger.use()` as before.
+- `@oxog/log/package.json` is exported.
+
+### Added
+- TypeScript projects using `moduleResolution: "node"` (node10) now find the types of `@oxog/log/plugins` and `@oxog/log/transports` (`typesVersions`).
+
+### Internal
+- Tooling: adopted oxog-standard (TypeScript 5.9 with `noUncheckedIndexedAccess`, the shared ESLint config, the managed package check with publint, attw, packed-archive type fixtures and a smoke test that no @oxog package is installed or imported, the managed CI and tag-triggered publish workflows; the separate package.yml workflow is replaced by ci.yml).
+
 ## [1.1.1] - 2026-12-01
 
 ### Fixed

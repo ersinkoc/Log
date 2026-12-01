@@ -61,32 +61,32 @@ describe('Logger', () => {
     it('should log at trace level', () => {
       logger.trace('trace message');
       expect(mock.getEntries()).toHaveLength(1);
-      expect(mock.getEntries()[0].levelName).toBe('trace');
+      expect(mock.getEntries()[0]!.levelName).toBe('trace');
     });
 
     it('should log at debug level', () => {
       logger.debug('debug message');
-      expect(mock.getEntries()[0].levelName).toBe('debug');
+      expect(mock.getEntries()[0]!.levelName).toBe('debug');
     });
 
     it('should log at info level', () => {
       logger.info('info message');
-      expect(mock.getEntries()[0].levelName).toBe('info');
+      expect(mock.getEntries()[0]!.levelName).toBe('info');
     });
 
     it('should log at warn level', () => {
       logger.warn('warn message');
-      expect(mock.getEntries()[0].levelName).toBe('warn');
+      expect(mock.getEntries()[0]!.levelName).toBe('warn');
     });
 
     it('should log at error level', () => {
       logger.error('error message');
-      expect(mock.getEntries()[0].levelName).toBe('error');
+      expect(mock.getEntries()[0]!.levelName).toBe('error');
     });
 
     it('should log at fatal level', () => {
       logger.fatal('fatal message');
-      expect(mock.getEntries()[0].levelName).toBe('fatal');
+      expect(mock.getEntries()[0]!.levelName).toBe('fatal');
     });
 
     it('should filter below minimum level', () => {
@@ -101,7 +101,7 @@ describe('Logger', () => {
   describe('structured logging', () => {
     it('should log with metadata object', () => {
       logger.info({ userId: 123, action: 'login' }, 'User logged in');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.userId).toBe(123);
       expect(entry.action).toBe('login');
       expect(entry.msg).toBe('User logged in');
@@ -109,13 +109,13 @@ describe('Logger', () => {
 
     it('should log with message only', () => {
       logger.info('simple message');
-      expect(mock.getEntries()[0].msg).toBe('simple message');
+      expect(mock.getEntries()[0]!.msg).toBe('simple message');
     });
 
     it('should handle errors', () => {
       const error = new Error('Test error');
       logger.error(error);
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.err).toBeDefined();
       expect(entry.err?.message).toBe('Test error');
       expect(entry.err?.stack).toBeDefined();
@@ -124,7 +124,7 @@ describe('Logger', () => {
     it('should handle error with message', () => {
       const error = new Error('Test error');
       logger.error(error, 'Additional context');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.err?.message).toBe('Test error');
       expect(entry.msg).toBe('Additional context');
     });
@@ -134,7 +134,7 @@ describe('Logger', () => {
     it('should create child logger with context', () => {
       const child = logger.child({ module: 'database' });
       child.info('Connected');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.module).toBe('database');
     });
 
@@ -146,7 +146,7 @@ describe('Logger', () => {
       });
       const child = parent.child({ component: 'auth' });
       child.info('test');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.env).toBe('test');
       expect(entry.component).toBe('auth');
     });
@@ -155,7 +155,7 @@ describe('Logger', () => {
       const child1 = logger.child({ module: 'db' });
       const child2 = child1.child({ operation: 'query' });
       child2.info('Executing');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.module).toBe('db');
       expect(entry.operation).toBe('query');
     });
@@ -174,7 +174,7 @@ describe('Logger', () => {
     it('should add correlation ID to entries', () => {
       const corr = logger.withCorrelation('req-abc-123');
       corr.info('Request received');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.correlationId).toBe('req-abc-123');
     });
 
@@ -328,7 +328,7 @@ describe('Logger', () => {
       mock.clear();
       const corr = logger.withCorrelation();
       corr.info('test');
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.correlationId).toBeDefined();
       expect(entry.correlationId).toMatch(/^[a-f0-9-]{36}$/);
     });
@@ -336,7 +336,7 @@ describe('Logger', () => {
     it('should log object with no message', () => {
       mock.clear();
       logger.info({ key: 'value' });
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.key).toBe('value');
       expect(entry.msg).toBe('');
     });
@@ -388,7 +388,7 @@ describe('Logger', () => {
       mock.clear();
       logger.error({ level: 999, levelName: 'debug', msg: 'spoofed', time: 0 }, 'real error');
 
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.level).toBe(50);
       expect(entry.levelName).toBe('error');
       expect(entry.msg).toBe('real error');
@@ -404,7 +404,7 @@ describe('Logger', () => {
       });
       log.info('real');
 
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.msg).toBe('real');
       expect(entry.levelName).toBe('info');
     });
@@ -413,7 +413,7 @@ describe('Logger', () => {
       mock.clear();
       logger.info({ userId: 7, nested: { a: 1 } }, 'msg');
 
-      const entry = mock.getEntries()[0];
+      const entry = mock.getEntries()[0]!;
       expect(entry.userId).toBe(7);
       expect(entry.nested).toEqual({ a: 1 });
       expect(entry.msg).toBe('msg');
@@ -455,7 +455,7 @@ describe('Logger', () => {
 
       child.debug('from child');
       expect(mock.getEntries()).toHaveLength(1);
-      expect(mock.getEntries()[0].module).toBe('db');
+      expect(mock.getEntries()[0]!.module).toBe('db');
     });
 
     it('should have withCorrelation inherit the runtime level too', () => {
@@ -468,7 +468,7 @@ describe('Logger', () => {
 
       correlated.debug('from correlated');
       expect(mock.getEntries()).toHaveLength(1);
-      expect(mock.getEntries()[0].correlationId).toBe('c1');
+      expect(mock.getEntries()[0]!.correlationId).toBe('c1');
     });
 
     it('should keep the child independently adjustable after inheriting', () => {

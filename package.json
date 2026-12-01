@@ -6,6 +6,16 @@
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
   "types": "./dist/index.d.ts",
+  "typesVersions": {
+    "*": {
+      "plugins": [
+        "./dist/plugins/index.d.ts"
+      ],
+      "transports": [
+        "./dist/transports/index.d.ts"
+      ]
+    }
+  },
   "exports": {
     ".": {
       "import": {
@@ -36,7 +46,8 @@
         "types": "./dist/transports/index.d.cts",
         "default": "./dist/transports/index.cjs"
       }
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist"
@@ -80,20 +91,21 @@
   "engines": {
     "node": ">=18"
   },
-  "dependencies": {
-    "@oxog/emitter": "^1.2.0",
-    "@oxog/pigment": "^1.1.0",
-    "@oxog/plugin": "^1.1.0",
-    "@oxog/types": "^1.1.2"
-  },
   "devDependencies": {
+    "@arethetypeswrong/cli": "^0.18.5",
     "@eslint/js": "10.0.1",
+    "@oxog/emitter": "^1.2.1",
+    "@oxog/pigment": "^1.1.1",
+    "@oxog/plugin": "^1.1.1",
+    "@oxog/types": "^1.1.2",
     "@types/node": "^20.0.0",
     "@vitest/coverage-v8": "^4.1.12",
     "eslint": "10.16.0",
+    "globals": "^17.0.0",
     "prettier": "^3.0.0",
-    "tsup": "^8.0.0",
-    "typescript": "^5.0.0",
+    "publint": "^0.3.25",
+    "tsup": "^8.5.0",
+    "typescript": "^5.9.3",
     "typescript-eslint": "8.74.0",
     "vitest": "^4.1.12"
   }

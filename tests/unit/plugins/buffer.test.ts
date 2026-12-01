@@ -120,9 +120,9 @@ describe('bufferEntry', () => {
       { level: 30, levelName: 'info', time: Date.now(), msg: 'test3' },
     ];
 
-    bufferEntry(ctx, entries[0]);
-    bufferEntry(ctx, entries[1]);
-    const flushed = bufferEntry(ctx, entries[2]);
+    bufferEntry(ctx, entries[0]!);
+    bufferEntry(ctx, entries[1]!);
+    const flushed = bufferEntry(ctx, entries[2]!);
 
     expect(flushed).toBe(true);
     expect(ctx.buffer.length).toBe(0);
@@ -324,8 +324,8 @@ describe('flushBufferSync async transports', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
 
     expect(errors).toHaveLength(1);
-    expect(errors[0].transport).toBe('flaky');
-    expect(errors[0].error.message).toBe('boom');
+    expect(errors[0]!.transport).toBe('flaky');
+    expect(errors[0]!.error.message).toBe('boom');
   });
 
   it('should still prefer writeSync when available', () => {
