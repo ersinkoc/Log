@@ -12,7 +12,7 @@ export function API() {
         <CodeBlock
           code={`import { createLogger } from '@oxog/log';
 
-const log = createLogger(options);`}
+const log = createLogger({ level: 'debug' });`}
           language="typescript"
         />
 
@@ -28,143 +28,190 @@ const log = createLogger(options);`}
           </thead>
           <tbody>
             <tr>
-              <td><code>name</code></td>
-              <td><code>string</code></td>
-              <td><code>'app'</code></td>
-              <td>Logger name</td>
-            </tr>
-            <tr>
               <td><code>level</code></td>
               <td><code>LogLevelName</code></td>
               <td><code>'info'</code></td>
-              <td>Minimum log level</td>
+              <td>Minimum log level. An unknown name throws <code>ConfigError</code></td>
+            </tr>
+            <tr>
+              <td><code>colors</code></td>
+              <td><code>boolean</code></td>
+              <td><code>true</code></td>
+              <td>Option for the default console transport: colored line (<code>true</code>) or JSON line (<code>false</code>)</td>
+            </tr>
+            <tr>
+              <td><code>transports</code></td>
+              <td><code>Transport[]</code></td>
+              <td><code>{'[consoleTransport({ colors })]'}</code></td>
+              <td>Output destinations</td>
+            </tr>
+            <tr>
+              <td><code>context</code></td>
+              <td><code>{'Record<string, unknown>'}</code></td>
+              <td><code>{'{}'}</code></td>
+              <td>Fields added to every entry</td>
+            </tr>
+            <tr>
+              <td><code>sync</code></td>
+              <td><code>{'Partial<Record<LogLevelName, boolean>>'}</code></td>
+              <td><code>{'{ error: true, fatal: true }'}</code></td>
+              <td>Levels written synchronously</td>
+            </tr>
+            <tr>
+              <td><code>plugins</code></td>
+              <td><code>{'Plugin<LogContext>[]'}</code></td>
+              <td><code>[]</code></td>
+              <td>Plugins installed after the core plugins</td>
+            </tr>
+            <tr>
+              <td><code>name</code></td>
+              <td><code>string</code></td>
+              <td><code>'app'</code></td>
+              <td>Stored in the context; not added to entries in 1.1.0</td>
             </tr>
             <tr>
               <td><code>format</code></td>
               <td><code>'json' | 'pretty' | 'auto'</code></td>
               <td><code>'auto'</code></td>
-              <td>Output format</td>
-            </tr>
-            <tr>
-              <td><code>transports</code></td>
-              <td><code>Transport[]</code></td>
-              <td><code>[consoleTransport()]</code></td>
-              <td>Output destinations</td>
-            </tr>
-            <tr>
-              <td><code>redact</code></td>
-              <td><code>string[]</code></td>
-              <td><code>[]</code></td>
-              <td>Fields to redact</td>
-            </tr>
-            <tr>
-              <td><code>source</code></td>
-              <td><code>boolean</code></td>
-              <td><code>false</code></td>
-              <td>Include source location</td>
+              <td>Stored in the context; the console transport ignores it in 1.1.0 (use <code>colors</code>)</td>
             </tr>
             <tr>
               <td><code>timestamp</code></td>
               <td><code>boolean</code></td>
               <td><code>true</code></td>
-              <td>Include timestamp</td>
+              <td>No effect on entries in 1.1.0 (every entry has <code>time</code>)</td>
             </tr>
             <tr>
-              <td><code>context</code></td>
-              <td><code>object</code></td>
-              <td><code>{'{}'}</code></td>
-              <td>Static context</td>
+              <td><code>source</code></td>
+              <td><code>boolean</code></td>
+              <td><code>false</code></td>
+              <td>No effect in 1.1.0 (no <code>file</code>/<code>line</code> fields)</td>
             </tr>
             <tr>
-              <td><code>plugins</code></td>
-              <td><code>Plugin[]</code></td>
+              <td><code>redact</code></td>
+              <td><code>string[]</code></td>
               <td><code>[]</code></td>
-              <td>Plugins to load</td>
+              <td>Not applied in 1.1.0; use <code>redactFields()</code></td>
+            </tr>
+            <tr>
+              <td><code>buffer</code></td>
+              <td><code>{'{ size?: number; flushInterval?: number }'}</code></td>
+              <td><code>undefined</code></td>
+              <td>Not applied in 1.1.0; entries are written immediately</td>
             </tr>
           </tbody>
         </table>
 
         <h2>Logger Methods</h2>
+        <p>Signatures as declared by the <code>Logger</code> type.</p>
 
         <h3>Logging Methods</h3>
         <CodeBlock
-          code={`// Log at different levels
-log.trace(msg: string): void
-log.trace(obj: object, msg: string): void
-log.debug(msg: string): void
-log.debug(obj: object, msg: string): void
-log.info(msg: string): void
-log.info(obj: object, msg: string): void
-log.warn(msg: string): void
-log.warn(obj: object, msg: string): void
-log.error(msg: string): void
-log.error(obj: object, msg: string): void
-log.error(err: Error, msg: string): void
-log.fatal(msg: string): void
-log.fatal(obj: object, msg: string): void
-log.fatal(err: Error, msg: string): void`}
+          code={`interface Logger {
+  trace(msg: string): void;
+  trace(obj: object, msg?: string): void;
+  debug(msg: string): void;
+  debug(obj: object, msg?: string): void;
+  info(msg: string): void;
+  info(obj: object, msg?: string): void;
+  warn(msg: string): void;
+  warn(obj: object, msg?: string): void;
+  error(msg: string): void;
+  error(obj: object, msg?: string): void;
+  error(err: Error, msg?: string): void;
+  fatal(msg: string): void;
+  fatal(obj: object, msg?: string): void;
+  fatal(err: Error, msg?: string): void;
+}`}
           language="typescript"
         />
 
         <h3>Context Methods</h3>
         <CodeBlock
-          code={`// Create child logger with additional context
-log.child(context: object): Logger
+          code={`interface Logger {
+  // Child logger with additional bindings
+  child(bindings: Record<string, unknown>): Logger;
 
-// Create logger with correlation ID
-log.withCorrelation(id: string): Logger`}
+  // Child logger whose entries carry correlationId (random UUID if omitted)
+  withCorrelation(id?: string): Logger;
+}`}
           language="typescript"
         />
 
         <h3>Timing Methods</h3>
+        <p>Durations are logged at <code>debug</code> level with <code>label</code> and <code>duration</code> fields.</p>
         <CodeBlock
-          code={`// Start a named timer
-log.time(label: string): void
+          code={`interface Logger {
+  // Start a named timer
+  time(label: string): void;
 
-// End timer and log duration
-log.timeEnd(label: string): void
+  // End the timer and log its duration
+  timeEnd(label: string): void;
 
-// Start timer and return stop function
-log.startTimer(label: string): () => void`}
+  // Run fn and log how long it took
+  timeAsync<T>(label: string, fn: () => Promise<T>): Promise<T>;
+
+  // Start a timer; call the returned function to log the duration
+  startTimer(label: string): () => void;
+}`}
+          language="typescript"
+        />
+
+        <h3>Event Methods</h3>
+        <CodeBlock
+          code={`interface Logger {
+  // Events: 'log', 'log:trace' ... 'log:fatal', 'flush', 'close',
+  // and 'error' ({ transport, error, entry? }) for transport failures
+  on<K extends keyof LogEvents>(event: K, handler: (payload: LogEvents[K]) => void): Unsubscribe;
+}`}
           language="typescript"
         />
 
         <h3>Plugin Methods</h3>
         <CodeBlock
-          code={`// Register a plugin
-log.use(plugin: Plugin): void
+          code={`interface Logger {
+  // Register a plugin (returns the logger)
+  use(plugin: Plugin<LogContext>): this;
 
-// Unregister a plugin by name
-log.unregister(name: string): void
+  // Unregister a plugin by name (true if it was registered)
+  unregister(name: string): boolean;
 
-// Check if plugin exists
-log.hasPlugin(name: string): boolean
+  // Check if plugin exists
+  hasPlugin(name: string): boolean;
 
-// List all registered plugins
-log.listPlugins(): string[]`}
+  // List all registered plugins
+  listPlugins(): Plugin<LogContext>[];
+}`}
           language="typescript"
         />
 
         <h3>Level Methods</h3>
         <CodeBlock
-          code={`// Set minimum log level
-log.setLevel(level: LogLevelName): void
+          code={`interface Logger {
+  // Set minimum log level
+  setLevel(level: LogLevelName): void;
 
-// Get current log level
-log.getLevel(): LogLevelName
+  // Get current log level
+  getLevel(): LogLevelName;
 
-// Check if a level is enabled
-log.isLevelEnabled(level: LogLevelName): boolean`}
+  // Check if a level is enabled
+  isLevelEnabled(level: LogLevelName): boolean;
+}`}
           language="typescript"
         />
 
         <h3>Lifecycle Methods</h3>
         <CodeBlock
-          code={`// Flush buffered logs
-log.flush(): Promise<void>
+          code={`interface Logger {
+  // Flush every transport that buffers (e.g. httpTransport)
+  flush(): Promise<void>;
 
-// Close logger and cleanup
-log.close(): Promise<void>`}
+  // Flush, close transports and plugins; later log calls are ignored
+  close(): Promise<void>;
+
+  // Same as close()
+  destroy(): Promise<void>;
+}`}
           language="typescript"
         />
 
@@ -172,24 +219,37 @@ log.close(): Promise<void>`}
         <CodeBlock
           code={`type LogLevelName = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fatal';
 
+enum LogLevel { Trace = 10, Debug = 20, Info = 30, Warn = 40, Error = 50, Fatal = 60 }
+
 interface LogEntry {
-  level: number;
-  time?: number;
+  level: LogLevel;
+  levelName: LogLevelName;
+  time: number;
   msg: string;
   [key: string]: unknown;
+  correlationId?: string;
+  duration?: number;
+  err?: { message: string; stack?: string; name: string; code?: string };
 }
 
 interface Transport {
-  write(entry: LogEntry): void | Promise<void>;
-  flush?(): Promise<void>;
-  close?(): Promise<void>;
+  name: string;
+  write(entry: LogEntry): MaybePromise<void>;
+  writeSync?(entry: LogEntry): void;
+  flush?(): MaybePromise<void>;
+  close?(): MaybePromise<void>;
+  supports?(env: 'node' | 'browser'): boolean;
 }
 
-interface Plugin {
-  name: string;
-  version: string;
-  install(kernel: PluginKernel): void | Promise<void>;
-  uninstall?(kernel: PluginKernel): void | Promise<void>;
+// From @oxog/types
+interface Plugin<TContext = unknown> {
+  readonly name: string;
+  readonly version: string;
+  readonly dependencies?: readonly string[];
+  install(kernel: Kernel<TContext>): void;
+  onInit?(context: TContext): MaybePromise<void>;
+  onDestroy?(): MaybePromise<void>;
+  onError?(error: Error): void;
 }`}
           language="typescript"
         />

@@ -44,7 +44,10 @@ export function Installation() {
       />
 
       <h2>Browser Usage</h2>
-      <p>@oxog/log works in browsers with native DevTools integration:</p>
+      <p>
+        In browsers the console transport writes through <code>console.debug</code>/<code>info</code>/<code>warn</code>/<code>error</code>
+        with <code>%c</code> styling:
+      </p>
       <CodeBlock
         code={`import { createLogger } from '@oxog/log';
 

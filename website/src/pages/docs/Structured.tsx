@@ -9,11 +9,17 @@ export function Structured() {
       </p>
 
       <h2>Basic Usage</h2>
-      <p>Pass an object as the first argument, message as the second:</p>
+      <p>
+        Pass an object as the first argument, message as the second. The examples on this page use{' '}
+        <code>colors: false</code>, which makes the console transport print one JSON object per line:
+      </p>
       <CodeBlock
-        code={`// Object first, message second
+        code={`import { createLogger } from '@oxog/log';
+
+const log = createLogger({ colors: false });
+
 log.info({ userId: 123, action: 'login' }, 'User logged in');
-// Output: {"userId":123,"action":"login","msg":"User logged in"}`}
+// {"userId":123,"action":"login","level":30,"levelName":"info","time":1764590400000,"msg":"User logged in"}`}
         language="typescript"
       />
 
@@ -22,8 +28,9 @@ log.info({ userId: 123, action: 'login' }, 'User logged in');
         code={`try {
   await fetchData();
 } catch (error) {
-  log.error(error, 'Failed to fetch data');
-  // Captures: name, message, stack, code, cause
+  log.error(error as Error, 'Failed to fetch data');
+  // Adds err: { name, message, stack }
+  // Without a message argument, msg is the error's message
 }`}
         language="typescript"
       />
@@ -49,18 +56,24 @@ log.info({ userId: 123, action: 'login' }, 'User logged in');
         code={`const reqLog = log.child({ requestId: 'abc-123' });
 
 reqLog.info({ userId: 456 }, 'Processing request');
-// Output: {"requestId":"abc-123","userId":456,"msg":"Processing request"}`}
+// {"requestId":"abc-123","userId":456,"level":30,"levelName":"info","time":1764590400000,"msg":"Processing request"}`}
         language="typescript"
       />
 
       <h2>Redacting Sensitive Data</h2>
+      <p>
+        The <code>redact</code> logger option and <code>redactPlugin()</code> are accepted, but in 1.1.0 they are not applied
+        to log entries: fields are written unchanged. Until that is fixed, redact objects yourself with the exported{' '}
+        <code>redactFields()</code> (or <code>createRedactor()</code>) before logging them:
+      </p>
       <CodeBlock
-        code={`const log = createLogger({
-  redact: ['password', 'token', 'creditCard']
-});
+        code={`import { createLogger, redactFields } from '@oxog/log';
 
-log.info({ user: 'john', password: 'secret123' }, 'Login attempt');
-// Output: {"user":"john","password":"[REDACTED]","msg":"Login attempt"}`}
+const log = createLogger({ colors: false });
+
+const attempt = { user: 'john', password: 'secret123' };
+log.info(redactFields(attempt, ['password']), 'Login attempt');
+// {"user":"john","password":"[REDACTED]","level":30,"levelName":"info","time":1764590400000,"msg":"Login attempt"}`}
         language="typescript"
       />
 

@@ -21,22 +21,22 @@ export function Transports() {
           <tr>
             <td><code>consoleTransport</code></td>
             <td>Node.js, Browser</td>
-            <td>Output to console with optional colors</td>
+            <td>Colored lines or JSON lines on stdout/stderr; browser console in browsers</td>
           </tr>
           <tr>
             <td><code>fileTransport</code></td>
             <td>Node.js</td>
-            <td>Write to files with rotation support</td>
+            <td>JSON lines in a file, with time/size rotation and optional gzip</td>
           </tr>
           <tr>
             <td><code>streamTransport</code></td>
             <td>Node.js</td>
-            <td>Write to any Node.js stream</td>
+            <td>JSON lines to any writable stream</td>
           </tr>
           <tr>
             <td><code>httpTransport</code></td>
             <td>Node.js, Browser</td>
-            <td>Send logs to HTTP endpoint</td>
+            <td>Batches entries and POSTs them as a JSON array (uses <code>fetch</code>)</td>
           </tr>
           <tr>
             <td><code>localStorageTransport</code></td>
@@ -45,6 +45,11 @@ export function Transports() {
           </tr>
         </tbody>
       </table>
+      <p>
+        When <code>transports</code> is empty or omitted, the logger uses <code>{"consoleTransport({ colors })"}</code> with the
+        logger's <code>colors</code> option (default <code>true</code>). Transports that do not support the current
+        runtime are skipped.
+      </p>
 
       <h2>Console Transport</h2>
       <CodeBlock
@@ -53,13 +58,18 @@ export function Transports() {
 const log = createLogger({
   transports: [
     consoleTransport({
-      colors: true,      // Enable colored output
-      timestamps: true   // Show timestamps
+      colors: true,    // true: colored line, false: JSON line
+      timestamp: true, // Show [HH:MM:SS] in colored output
+      levelColors: { info: 'green' }
     })
   ]
 });`}
         language="typescript"
       />
+      <p>
+        Called directly without <code>colors</code>, <code>consoleTransport()</code> decides from the environment
+        (<code>NO_COLOR</code>, <code>FORCE_COLOR</code>, CI, TTY).
+      </p>
 
       <h2>File Transport</h2>
       <CodeBlock
@@ -69,9 +79,10 @@ const log = createLogger({
   transports: [
     fileTransport({
       path: './logs/app.log',
-      rotate: '1d',       // Rotate daily
-      maxFiles: 7,        // Keep 7 days of logs
-      compress: true      // Compress rotated files
+      rotate: '1d',       // Rotate daily (s, m, h, d, w)
+      maxSize: '10MB',    // ...or when the file reaches 10 MB
+      maxFiles: 7,        // Keep 7 rotated files (default 5)
+      compress: true      // Gzip rotated files
     })
   ]
 });`}
@@ -90,9 +101,9 @@ const log = createLogger({
       headers: {
         'Authorization': 'Bearer token123'
       },
-      batch: true,        // Batch multiple logs
-      batchSize: 100,     // Send every 100 logs
-      batchInterval: 5000 // Or every 5 seconds
+      batch: 100,      // Send when 100 entries are queued (default 100)
+      interval: 5000,  // ...or every 5 seconds (default 5000)
+      retry: 3         // Retries with exponential backoff (default 3)
     })
   ]
 });`}
@@ -113,15 +124,27 @@ const log = createLogger({
         language="typescript"
       />
 
-      <h2>Transport-Specific Levels</h2>
+      <h2>Per-Transport Filtering</h2>
+      <p>
+        Transports have no <code>level</code> option: every transport receives every entry that passes the logger's level.
+        To send only some entries to a destination, write a small transport of your own:
+      </p>
       <CodeBlock
-        code={`const log = createLogger({
-  transports: [
-    // Console: show all logs
-    consoleTransport({ level: 'debug' }),
-    // File: only warnings and above
-    fileTransport({ path: './logs/errors.log', level: 'warn' })
-  ]
+        code={`import { createLogger, consoleTransport, LogLevel } from '@oxog/log';
+import type { Transport } from '@oxog/log';
+
+const errorsToStderr: Transport = {
+  name: 'errors-to-stderr',
+  write(entry) {
+    if (entry.level >= LogLevel.Error) {
+      process.stderr.write(JSON.stringify(entry) + '\\n');
+    }
+  }
+};
+
+const log = createLogger({
+  level: 'debug',
+  transports: [consoleTransport({ colors: true }), errorsToStderr]
 });`}
         language="typescript"
       />

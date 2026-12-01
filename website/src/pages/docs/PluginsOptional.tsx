@@ -5,95 +5,84 @@ export function PluginsOptional() {
     <div>
       <h1>Optional Plugins</h1>
       <p className="lead">
-        Extended functionality that can be added as needed.
+        Plugins exported for opt-in use, from <code>@oxog/log</code> and <code>@oxog/log/plugins</code>.
       </p>
 
-      <h2>Redact Plugin</h2>
-      <p>Masks sensitive fields in log output.</p>
+      <p>
+        <strong>Status in 1.1.0:</strong> these plugins install and show up in <code>listPlugins()</code>, but the logger does
+        not call the functions they register. None of them changes what gets written. Where the same feature is built into the
+        logger, or an exported helper does the job, it is shown below.
+      </p>
       <CodeBlock
-        code={`import { redactPlugin } from '@oxog/log/plugins';
+        code={`import { createLogger } from '@oxog/log';
+import { redactPlugin, sourcePlugin, timingPlugin } from '@oxog/log/plugins';
 
 const log = createLogger({
-  plugins: [redactPlugin(['password', 'token', 'ssn'])]
+  plugins: [redactPlugin({ paths: ['password'] }), sourcePlugin(), timingPlugin()]
 });
 
-log.info({ user: 'john', password: 'secret' });
-// {"user":"john","password":"[REDACTED]"}`}
+console.log(log.listPlugins().map((plugin) => plugin.name));
+// [ 'level', 'format', 'timestamp', 'redact', 'source', 'timing' ]`}
+        language="typescript"
+      />
+
+      <h2>Redact Plugin</h2>
+      <p>
+        <code>{"redactPlugin({ paths, placeholder })"}</code> is meant to mask fields, but entries are not redacted in 1.1.0.
+        Redact objects before logging them with <code>redactFields()</code>:
+      </p>
+      <CodeBlock
+        code={`import { createLogger, redactFields } from '@oxog/log';
+
+const log = createLogger({ colors: false });
+
+log.info(redactFields({ user: 'john', password: 'secret' }, ['password']), 'Login');
+// {"user":"john","password":"[REDACTED]","level":30,"levelName":"info","time":...,"msg":"Login"}`}
         language="typescript"
       />
 
       <h2>Source Plugin</h2>
-      <p>Captures file name and line number.</p>
-      <CodeBlock
-        code={`import { sourcePlugin } from '@oxog/log/plugins';
-
-const log = createLogger({
-  plugins: [sourcePlugin()]
-});
-
-log.info('Debug me');
-// {"file":"server.ts","line":42,"msg":"Debug me"}`}
-        language="typescript"
-      />
+      <p>
+        <code>{"sourcePlugin({ depth })"}</code> is meant to add the caller's file and line. In 1.1.0 entries do not get{' '}
+        <code>file</code>/<code>line</code> fields.
+      </p>
 
       <h2>Timing Plugin</h2>
-      <p>Performance measurement utilities.</p>
+      <p>
+        Not needed: timing is built into every logger. The timing methods log at <code>debug</code> level with{' '}
+        <code>label</code> and <code>duration</code> (milliseconds) fields:
+      </p>
       <CodeBlock
-        code={`import { timingPlugin } from '@oxog/log/plugins';
-
-const log = createLogger({
-  plugins: [timingPlugin()]
-});
+        code={`const log = createLogger({ level: 'debug', colors: false });
 
 log.time('db-query');
 await database.query('SELECT * FROM users');
 log.timeEnd('db-query');
-// {"label":"db-query","duration":45.23,"msg":"Timer ended"}`}
+// {"label":"db-query","duration":45.23,"level":20,"levelName":"debug","time":...,"msg":"db-query: 45.23ms"}
+
+const users = await log.timeAsync('load-users', () => database.query('SELECT * FROM users'));`}
         language="typescript"
       />
 
       <h2>Correlation Plugin</h2>
-      <p>Request tracking across async operations.</p>
-      <CodeBlock
-        code={`import { correlationPlugin } from '@oxog/log/plugins';
-
-const log = createLogger({
-  plugins: [correlationPlugin()]
-});
-
-const reqLog = log.withCorrelation('req-abc-123');
-reqLog.info('Processing');
-// {"correlationId":"req-abc-123","msg":"Processing"}`}
-        language="typescript"
-      />
+      <p>
+        Not needed: <code>log.withCorrelation(id?)</code> is built in (see <a href="/docs/child-loggers">Child Loggers</a>).
+        The plugin's <code>prefix</code> and <code>generator</code> options are not used by <code>withCorrelation()</code>,
+        which generates a UUID when no ID is passed.
+      </p>
 
       <h2>Buffer Plugin</h2>
-      <p>Buffers logs for batch processing.</p>
-      <CodeBlock
-        code={`import { bufferPlugin } from '@oxog/log/plugins';
-
-const log = createLogger({
-  plugins: [bufferPlugin({ size: 100, flushInterval: 5000 })]
-});
-
-// Logs are buffered and flushed periodically
-await log.flush(); // Force flush`}
-        language="typescript"
-      />
+      <p>
+        <code>{"bufferPlugin({ size, flushInterval })"}</code> (and the <code>buffer</code> logger option) are meant to batch
+        entries. In 1.1.0 entries are still written immediately. For batched delivery over the network use{' '}
+        <code>httpTransport</code>, which batches by itself.
+      </p>
 
       <h2>Browser Plugin</h2>
-      <p>DevTools integration for browsers.</p>
-      <CodeBlock
-        code={`import { browserPlugin } from '@oxog/log/plugins';
-
-const log = createLogger({
-  plugins: [browserPlugin()]
-});
-
-// Uses console.group for child loggers
-// Styled output in DevTools`}
-        language="typescript"
-      />
+      <p>
+        <code>{"browserPlugin({ grouping, styled, styles })"}</code> only stores its options in 1.1.0. Browser output comes
+        from the console transport, which already uses the matching <code>console</code> method and <code>%c</code> styles.
+      </p>
     </div>
   );
 }

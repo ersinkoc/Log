@@ -10,15 +10,23 @@ export function Examples() {
         <h2>Express.js Integration</h2>
         <CodeBlock
           code={`import express from 'express';
-import { createLogger } from '@oxog/log';
-import { randomUUID } from 'crypto';
+import { randomUUID } from 'node:crypto';
+import { createLogger, type Logger } from '@oxog/log';
 
-const log = createLogger({ name: 'api' });
+declare global {
+  namespace Express {
+    interface Request {
+      log: Logger;
+    }
+  }
+}
+
+const log = createLogger();
 const app = express();
 
 // Request logging middleware
 app.use((req, res, next) => {
-  const requestId = req.headers['x-request-id'] || randomUUID();
+  const requestId = req.header('x-request-id') ?? randomUUID();
   req.log = log.child({
     requestId,
     method: req.method,
@@ -29,7 +37,7 @@ app.use((req, res, next) => {
   res.on('finish', () => {
     req.log.info({
       status: res.statusCode,
-      duration: Date.now() - start
+      responseTimeMs: Date.now() - start
     }, 'Request completed');
   });
 
@@ -49,10 +57,14 @@ app.get('/users', async (req, res) => {
         <h2>Database Logging</h2>
         <CodeBlock
           code={`import { createLogger } from '@oxog/log';
+import type { Pool } from 'pg';
 
-const dbLog = createLogger({ name: 'database' });
+// Timers log at debug level
+const dbLog = createLogger({ level: 'debug' });
 
 class Database {
+  constructor(private client: Pool) {}
+
   async query(sql: string, params?: unknown[]) {
     const queryLog = dbLog.child({ sql: sql.slice(0, 100) });
 
@@ -64,7 +76,7 @@ class Database {
       return result;
     } catch (error) {
       queryLog.timeEnd('query');
-      queryLog.error(error, 'Query failed');
+      queryLog.error(error as Error, 'Query failed');
       throw error;
     }
   }
@@ -77,9 +89,9 @@ class Database {
         <CodeBlock
           code={`import { createLogger } from '@oxog/log';
 
-const log = createLogger({ name: 'app' });
+const log = createLogger();
 
-// Global error handler
+// Global error handlers (error and fatal are written synchronously)
 process.on('uncaughtException', (error) => {
   log.fatal(error, 'Uncaught exception');
   process.exit(1);
@@ -99,7 +111,7 @@ async function processPayment(orderId: string) {
     paymentLog.info({ transactionId: result.id }, 'Payment successful');
     return result;
   } catch (error) {
-    paymentLog.error(error, 'Payment failed');
+    paymentLog.error(error as Error, 'Payment failed');
     throw error;
   }
 }`}
@@ -117,10 +129,9 @@ async function processPayment(orderId: string) {
 } from '@oxog/log';
 
 const log = createLogger({
-  name: 'production-app',
   level: 'info',
   transports: [
-    // Console for development
+    // Colored lines in development, JSON lines in production
     consoleTransport({
       colors: process.env.NODE_ENV !== 'production'
     }),
@@ -133,22 +144,14 @@ const log = createLogger({
       compress: true
     }),
 
-    // Separate file for errors only
-    fileTransport({
-      path: './logs/errors.log',
-      level: 'error',
-      rotate: '7d'
-    }),
-
     // HTTP for log aggregation
     httpTransport({
-      url: process.env.LOG_ENDPOINT,
+      url: process.env.LOG_ENDPOINT ?? 'https://logs.example.com/ingest',
       headers: {
         'Authorization': \`Bearer \${process.env.LOG_TOKEN}\`
       },
-      batch: true,
-      batchSize: 50,
-      batchInterval: 10000
+      batch: 50,
+      interval: 10000
     })
   ]
 });`}
@@ -158,28 +161,28 @@ const log = createLogger({
 
         <h2>React Integration</h2>
         <CodeBlock
-          code={`import { createLogger } from '@oxog/log';
-import { useEffect, useCallback } from 'react';
+          code={`import { createLogger, type Logger } from '@oxog/log';
+import { useEffect, useCallback, useMemo } from 'react';
 
-const log = createLogger({ name: 'react-app' });
+const log = createLogger({ level: 'debug' });
 
-function useLogger(component: string) {
-  const componentLog = log.child({ component });
+function useLogger(component: string): Logger {
+  const componentLog = useMemo(() => log.child({ component }), [component]);
 
   useEffect(() => {
     componentLog.debug('Mounted');
     return () => componentLog.debug('Unmounted');
-  }, []);
+  }, [componentLog]);
 
   return componentLog;
 }
 
-function UserProfile({ userId }: { userId: string }) {
+export function UserProfile({ userId }: { userId: string }) {
   const log = useLogger('UserProfile');
 
   const handleClick = useCallback(() => {
     log.info({ userId }, 'Profile clicked');
-  }, [userId]);
+  }, [log, userId]);
 
   return <button onClick={handleClick}>View Profile</button>;
 }`}
@@ -191,18 +194,18 @@ function UserProfile({ userId }: { userId: string }) {
         <CodeBlock
           code={`import { createLogger } from '@oxog/log';
 
-const log = createLogger({ name: 'app' });
+const log = createLogger();
 
 async function shutdown() {
   log.info('Shutting down gracefully...');
 
-  // Flush any buffered logs
-  await log.flush();
-
-  // Close transports
-  await log.close();
+  // ... stop servers, close connections ...
 
   log.info('Shutdown complete');
+
+  // Flush buffered transports (e.g. httpTransport) and close them.
+  // Entries logged after close() are dropped.
+  await log.close();
   process.exit(0);
 }
 

@@ -54,7 +54,9 @@ export function Levels() {
       <h2>Setting Minimum Level</h2>
       <p>Only messages at or above the minimum level are logged:</p>
       <CodeBlock
-        code={`const log = createLogger({ level: 'warn' });
+        code={`import { createLogger } from '@oxog/log';
+
+const log = createLogger({ level: 'warn' });
 
 log.info('This will NOT appear');  // Below minimum
 log.warn('This WILL appear');      // At minimum
@@ -80,17 +82,25 @@ if (log.isLevelEnabled('trace')) {
       <h2>Level-Based Behavior</h2>
       <p>
         Error and fatal levels (<code>error</code>, <code>fatal</code>) are logged synchronously
-        by default to ensure critical messages are captured before process exit.
+        by default to ensure critical messages are captured before process exit. Change this with the{' '}
+        <code>sync</code> option, e.g. <code>{"createLogger({ sync: { warn: true } })"}</code>.
+      </p>
+      <p>
+        A child logger copies its parent's level when it is created; calling <code>setLevel()</code> on the parent
+        later does not change existing children.
       </p>
 
       <h2>Environment-Based Levels</h2>
       <CodeBlock
-        code={`const log = createLogger({
-  level: process.env.LOG_LEVEL || 'info'
+        code={`import { createLogger, type LogLevelName } from '@oxog/log';
+
+const log = createLogger({
+  level: (process.env.LOG_LEVEL ?? 'info') as LogLevelName
 });
 
 // Development: LOG_LEVEL=debug npm run dev
-// Production: LOG_LEVEL=warn npm start`}
+// Production: LOG_LEVEL=warn npm start
+// An unknown level name throws a ConfigError`}
         language="typescript"
       />
     </div>

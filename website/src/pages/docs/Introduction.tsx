@@ -6,17 +6,17 @@ export function Introduction() {
     <div>
       <h1>Introduction</h1>
       <p className="lead">
-        <strong>@oxog/log</strong> is a blazing fast, plugin-based logging library for Node.js and browsers
-        with micro-kernel architecture. Part of the @oxog ecosystem.
+        <strong>@oxog/log</strong> is a plugin-based logging library for Node.js and browsers
+        with a micro-kernel architecture. Part of the @oxog ecosystem.
       </p>
 
       <h2>Why @oxog/log?</h2>
       <ul>
         <li><strong>Zero Config</strong> - Works out of the box with sensible defaults</li>
-        <li><strong>Plugin Architecture</strong> - Extend functionality without bloating your bundle</li>
+        <li><strong>Plugin Architecture</strong> - Plugins run on an @oxog/plugin kernel with access to the logger context</li>
         <li><strong>TypeScript First</strong> - Full type safety and IntelliSense support</li>
         <li><strong>Universal</strong> - Works in Node.js and browsers</li>
-        <li><strong>Performance</strong> - Optimized for speed with minimal overhead</li>
+        <li><strong>Readable or JSON</strong> - Colored one-line output in the terminal, JSON lines with <code>colors: false</code></li>
       </ul>
 
       <h2>Installation</h2>
@@ -26,10 +26,12 @@ export function Introduction() {
       <CodeBlock
         code={`import { createLogger } from '@oxog/log';
 
-const log = createLogger({ name: 'my-app' });
+const log = createLogger();
 
 log.info('Hello, world!');
-log.info({ userId: 123 }, 'User logged in');`}
+log.info({ userId: 123 }, 'User logged in');
+// [12:00:00] INFO  Hello, world!
+// [12:00:00] INFO  User logged in {"userId":123}`}
         language="typescript"
       />
 

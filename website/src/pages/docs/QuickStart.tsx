@@ -12,9 +12,15 @@ export function QuickStart() {
       <CodeBlock
         code={`import { createLogger } from '@oxog/log';
 
-const log = createLogger({ name: 'my-app' });`}
+const log = createLogger();`}
         language="typescript"
       />
+
+      <p>
+        With no transports configured, the logger writes to the console. With the default <code>colors: true</code> each entry is one
+        colored line (<code>[HH:MM:SS] LEVEL message {"{extra fields}"}</code>); with <code>colors: false</code> it is one JSON object per line.
+        <code>error</code> and <code>fatal</code> go to stderr, everything else to stdout.
+      </p>
 
       <h2>Basic Logging</h2>
       <CodeBlock
@@ -25,12 +31,15 @@ log.error('Connection failed');
 
 // With metadata
 log.info({ port: 3000 }, 'Listening on port');
-log.error({ code: 'ECONNREFUSED' }, 'Database error');`}
+log.error({ code: 'ECONNREFUSED' }, 'Database error');
+
+// [12:00:00] INFO  Listening on port {"port":3000}
+// [12:00:00] ERROR Database error {"code":"ECONNREFUSED"}`}
         language="typescript"
       />
 
       <h2>Log Levels</h2>
-      <p>Six log levels are available, from most to least verbose:</p>
+      <p>Six log levels are available, from most to least verbose. The default minimum level is <code>info</code>:</p>
       <CodeBlock
         code={`log.trace('Detailed debugging');   // Level 10
 log.debug('Debug information');    // Level 20
@@ -46,11 +55,11 @@ log.fatal('Fatal error');          // Level 60`}
       <CodeBlock
         code={`const dbLog = log.child({ module: 'database' });
 dbLog.info('Connected');
-// Output: {"module":"database","msg":"Connected"}
+// [12:00:00] INFO  Connected {"module":"database"}
 
 const queryLog = dbLog.child({ operation: 'select' });
-queryLog.debug('Executing query');
-// Output: {"module":"database","operation":"select","msg":"Executing query"}`}
+queryLog.info('Executing query');
+// [12:00:00] INFO  Executing query {"module":"database","operation":"select"}`}
         language="typescript"
       />
 
@@ -59,8 +68,8 @@ queryLog.debug('Executing query');
         code={`try {
   await database.connect();
 } catch (error) {
-  log.error(error, 'Failed to connect');
-  // Automatically captures error name, message, and stack
+  log.error(error as Error, 'Failed to connect');
+  // Adds err: { name, message, stack } to the entry
 }`}
         language="typescript"
       />
@@ -68,15 +77,17 @@ queryLog.debug('Executing query');
       <h2>Configuration Options</h2>
       <CodeBlock
         code={`const log = createLogger({
-  name: 'my-app',           // Logger name
-  level: 'info',            // Minimum log level
-  format: 'pretty',         // Output format: 'json' | 'pretty' | 'auto'
-  timestamp: true,          // Include timestamps
-  source: false,            // Include source location
-  redact: ['password'],     // Fields to redact
+  level: 'debug',                 // Minimum log level (default 'info')
+  colors: false,                  // Default console output: false = JSON lines
+  context: { service: 'api' },    // Fields added to every entry
+  sync: { error: true, fatal: true }, // Levels written synchronously (default)
 });`}
         language="typescript"
       />
+      <p>
+        See the <a href="/api">API reference</a> for every option. In 1.1.0 the <code>name</code>, <code>format</code>,{' '}
+        <code>timestamp</code>, <code>source</code>, <code>redact</code> and <code>buffer</code> options are accepted but do not change the output.
+      </p>
 
       <h2>Next Steps</h2>
       <ul>
