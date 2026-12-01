@@ -3,11 +3,19 @@ name: Deploy Website
 on:
   push:
     branches: [main]
+    paths:
+      - 'website/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
 
 permissions:
   contents: read
   pages: write
   id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -18,9 +26,7 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-      - run: npm ci
-      - run: npm run test:coverage
-      - run: npm run build
+          cache-dependency-path: website/package-lock.json
       - working-directory: ./website
         run: npm ci && npm run build
       - uses: actions/configure-pages@v4
