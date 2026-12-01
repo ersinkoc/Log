@@ -16,7 +16,8 @@ export function Introduction() {
         <li><strong>Plugin Architecture</strong> - Plugins run on an @oxog/plugin kernel with access to the logger context</li>
         <li><strong>TypeScript First</strong> - Full type safety and IntelliSense support</li>
         <li><strong>Universal</strong> - Works in Node.js and browsers</li>
-        <li><strong>Readable or JSON</strong> - Colored one-line output in the terminal, JSON lines with <code>colors: false</code></li>
+        <li><strong>Readable or JSON</strong> - Colored one-line output in the terminal, JSON lines when piped or with <code>format: 'json'</code></li>
+        <li><strong>Redaction</strong> - Mask secrets at any depth before any transport sees them</li>
       </ul>
 
       <h2>Installation</h2>

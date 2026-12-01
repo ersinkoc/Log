@@ -49,9 +49,9 @@ export type LogLevelName = 'trace' | 'debug' | 'info' | 'warn' | 'error' | 'fata
 /**
  * Output format options.
  *
- * - `'json'` - Structured JSON output (production)
- * - `'pretty'` - Human-readable colored output (development)
- * - `'auto'` - Auto-detect based on NODE_ENV and TTY
+ * - `'json'` - One JSON object per line
+ * - `'pretty'` - Human-readable line, colored when colors are on
+ * - `'auto'` - Pretty when colors are on (TTY, FORCE_COLOR or `colors: true`), JSON otherwise
  *
  * @example
  * ```typescript
@@ -213,8 +213,9 @@ export interface BufferOptions {
  */
 export interface LoggerOptions {
   /**
-   * Logger name, included in all entries.
-   * @default 'app'
+   * Logger name. When set, every entry (including child loggers' entries)
+   * gets a `name` field.
+   * @default 'app' (stored in the context; not written to entries unless set)
    */
   name?: string;
 
@@ -225,39 +226,45 @@ export interface LoggerOptions {
   level?: LogLevelName;
 
   /**
-   * Output format.
+   * Output format of the default console transport: `'json'`, `'pretty'`, or
+   * `'auto'` (pretty when colors are on, JSON otherwise). Transports passed in
+   * `transports` keep their own settings.
    * @default 'auto'
    */
   format?: Format;
 
   /**
-   * Enable colored output (uses @oxog/pigment).
-   * @default true
+   * ANSI colors in the default console transport's pretty output.
+   * @default true when stdout is a TTY and NO_COLOR is not set; FORCE_COLOR overrides
    */
   colors?: boolean;
 
   /**
-   * Include ISO 8601 timestamp in entries.
+   * Show the time in the default console transport's output. Entries passed
+   * to transports and events always carry `time`.
    * @default true
    */
   timestamp?: boolean;
 
   /**
-   * Include source file and line number.
+   * Add the caller's source file name and line (`file`, `line`) to entries.
+   * Uses V8 stack traces (Node.js, Chromium); elsewhere no fields are added.
    * @default false
    */
   source?: boolean;
 
   /**
-   * Fields to redact from output.
-   * Supports dot notation for nested paths.
-   * @example ['password', 'user.token', 'headers.authorization']
+   * Fields to redact from every entry before events and transports see it.
+   * A bare name matches that key at any depth; dotted paths start at the
+   * entry root, look through arrays, and accept `*` / `[*]` wildcards.
+   * Keys are compared case-insensitively.
+   * @example ['password', 'user.token', 'headers.authorization', 'items[*].secret']
    */
   redact?: string[];
 
   /**
    * Output transports.
-   * @default [consoleTransport()]
+   * @default [consoleTransport({ colors, format, timestamp })]
    */
   transports?: Transport[];
 
@@ -268,13 +275,19 @@ export interface LoggerOptions {
 
   /**
    * Sync/async mode per level.
-   * Sync mode ensures log is written before continuing.
+   * Sync mode writes the entry before the call returns (via the transport's
+   * `writeSync()` when it has one). If earlier entries are still being written
+   * to that transport, the sync entry is queued behind them instead, so lines
+   * always appear in call order.
    * @default { fatal: true, error: true }
    */
   sync?: Partial<Record<LogLevelName, boolean>>;
 
   /**
-   * Buffer configuration for async logging.
+   * Buffer non-sync entries and write them in batches (installs
+   * `bufferPlugin`). Buffered entries are written when `size` is reached,
+   * every `flushInterval` ms, before a sync-level entry, on `flush()` /
+   * `close()`, and at process exit.
    */
   buffer?: BufferOptions;
 
@@ -652,10 +665,25 @@ export interface Logger {
  * Console transport options.
  */
 export interface ConsoleTransportOptions {
-  /** Enable colors */
+  /**
+   * Enable ANSI colors.
+   * @default true when stdout is a TTY and NO_COLOR is not set (FORCE_COLOR overrides)
+   */
   colors?: boolean;
 
-  /** Show timestamp */
+  /**
+   * Output format: `'json'` (one JSON object per line), `'pretty'`
+   * (human-readable line, colored when `colors` is on) or `'auto'`
+   * (pretty when colors are on, JSON otherwise).
+   * @default 'auto'
+   */
+  format?: Format;
+
+  /**
+   * Show the time. With `false` the pretty line has no `[HH:MM:SS]` prefix and
+   * JSON lines have no `time` field.
+   * @default true
+   */
   timestamp?: boolean;
 
   /** Custom level colors */

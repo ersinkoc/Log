@@ -36,13 +36,13 @@ const log = createLogger({ level: 'debug' });`}
             <tr>
               <td><code>colors</code></td>
               <td><code>boolean</code></td>
-              <td><code>true</code></td>
-              <td>Option for the default console transport: colored line (<code>true</code>) or JSON line (<code>false</code>)</td>
+              <td>stdout is a TTY and <code>NO_COLOR</code> unset</td>
+              <td>ANSI colors in the default console transport. <code>FORCE_COLOR</code> overrides the default (<code>0</code>/<code>false</code> disables)</td>
             </tr>
             <tr>
               <td><code>transports</code></td>
               <td><code>Transport[]</code></td>
-              <td><code>{'[consoleTransport({ colors })]'}</code></td>
+              <td><code>{'[consoleTransport({ colors, format, timestamp })]'}</code></td>
               <td>Output destinations</td>
             </tr>
             <tr>
@@ -55,7 +55,7 @@ const log = createLogger({ level: 'debug' });`}
               <td><code>sync</code></td>
               <td><code>{'Partial<Record<LogLevelName, boolean>>'}</code></td>
               <td><code>{'{ error: true, fatal: true }'}</code></td>
-              <td>Levels written synchronously</td>
+              <td>Levels written synchronously (queued behind writes still in flight, so lines keep call order)</td>
             </tr>
             <tr>
               <td><code>plugins</code></td>
@@ -66,38 +66,38 @@ const log = createLogger({ level: 'debug' });`}
             <tr>
               <td><code>name</code></td>
               <td><code>string</code></td>
-              <td><code>'app'</code></td>
-              <td>Stored in the context; not added to entries in 1.1.0</td>
+              <td><code>undefined</code></td>
+              <td>When set, added to every entry as <code>name</code></td>
             </tr>
             <tr>
               <td><code>format</code></td>
               <td><code>'json' | 'pretty' | 'auto'</code></td>
               <td><code>'auto'</code></td>
-              <td>Stored in the context; the console transport ignores it in 1.1.0 (use <code>colors</code>)</td>
+              <td>Default console output: <code>'json'</code> lines, <code>'pretty'</code> lines, or <code>'auto'</code> (pretty when colors are on, JSON otherwise)</td>
             </tr>
             <tr>
               <td><code>timestamp</code></td>
               <td><code>boolean</code></td>
               <td><code>true</code></td>
-              <td>No effect on entries in 1.1.0 (every entry has <code>time</code>)</td>
+              <td><code>false</code> hides the time in the default console output; entries still carry <code>time</code></td>
             </tr>
             <tr>
               <td><code>source</code></td>
               <td><code>boolean</code></td>
               <td><code>false</code></td>
-              <td>No effect in 1.1.0 (no <code>file</code>/<code>line</code> fields)</td>
+              <td>Adds the caller's <code>file</code> and <code>line</code> (V8 runtimes: Node.js, Chromium)</td>
             </tr>
             <tr>
               <td><code>redact</code></td>
               <td><code>string[]</code></td>
               <td><code>[]</code></td>
-              <td>Not applied in 1.1.0; use <code>redactFields()</code></td>
+              <td>Fields masked with <code>[REDACTED]</code> in every entry (see <a href="/docs/structured">Structured Logging</a>)</td>
             </tr>
             <tr>
               <td><code>buffer</code></td>
               <td><code>{'{ size?: number; flushInterval?: number }'}</code></td>
               <td><code>undefined</code></td>
-              <td>Not applied in 1.1.0; entries are written immediately</td>
+              <td>Batches non-sync entries; written when full, every <code>flushInterval</code> ms, before error/fatal, on <code>flush()</code>/<code>close()</code> and at exit</td>
             </tr>
           </tbody>
         </table>

@@ -63,6 +63,41 @@ export function getSourceLocation(depth = 0): SourceLocation | undefined {
 }
 
 /**
+ * Location of the code that called `fn`, skipping `depth` further frames.
+ *
+ * Uses V8's `Error.captureStackTrace` (Node.js, Chromium) to drop every frame
+ * from `fn` inwards, so the result does not depend on how many internal frames
+ * sit between the public logger method and this function. Returns undefined
+ * where that API is missing or `fn` is not on the stack.
+ *
+ * @internal
+ */
+export function captureCallerLocation(
+  fn: (...args: never[]) => unknown,
+  depth = 0
+): SourceLocation | undefined {
+  const capture = (Error as { captureStackTrace?: (target: object, ctor?: unknown) => void })
+    .captureStackTrace;
+  if (typeof capture !== 'function') {
+    return undefined;
+  }
+
+  const holder: { stack?: string } = {};
+  const limit = Error.stackTraceLimit;
+  try {
+    if (typeof limit === 'number' && limit < depth + 1) {
+      Error.stackTraceLimit = depth + 1;
+    }
+    capture(holder, fn);
+  } finally {
+    Error.stackTraceLimit = limit;
+  }
+
+  const frames = parseStack(holder.stack ?? '');
+  return frames[depth];
+}
+
+/**
  * Parse a V8-style stack trace.
  *
  * V8 format:

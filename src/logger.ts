@@ -22,13 +22,36 @@ import type {
   Format,
   Unsubscribe,
 } from './types.js';
-import { LOG_LEVELS, LEVEL_NAMES, DEFAULT_NAME, DEFAULT_LEVEL, DEFAULT_FORMAT } from './constants.js';
-import { isNode } from './utils/env.js';
+import {
+  LOG_LEVELS,
+  LEVEL_NAMES,
+  DEFAULT_NAME,
+  DEFAULT_LEVEL,
+  DEFAULT_FORMAT,
+  DEFAULT_BUFFER_OPTIONS,
+  REDACTED_VALUE,
+} from './constants.js';
+import { isNode, shouldUseColors } from './utils/env.js';
+import { captureCallerLocation } from './utils/source.js';
 import { consoleTransport } from './transports/console.js';
 import { levelPlugin } from './plugins/core/level.js';
 import { formatPlugin } from './plugins/core/format.js';
 import { timestampPlugin } from './plugins/core/timestamp.js';
+import { bufferPlugin } from './plugins/optional/buffer.js';
+import { generateCorrelationIdWith } from './plugins/optional/correlation.js';
 import { ConfigError } from './errors.js';
+import { createDispatcher, type WriteErrorHandler } from './internal/dispatcher.js';
+import { compileRedaction, redactEntryFields, type CompiledRedaction } from './internal/redact-entry.js';
+import {
+  bufferHooks,
+  correlationSettings,
+  redactPlaceholders,
+  sourceSettings,
+  type SourceSettings,
+} from './internal/registry.js';
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyFunction = (...args: any[]) => unknown;
 
 /**
  * Create a logger instance.
@@ -47,11 +70,48 @@ import { ConfigError } from './errors.js';
  * ```
  */
 export function createLogger(options: LoggerOptions = {}): Logger {
+  return createLoggerInternal(options);
+}
+
+/**
+ * Write path shared by a logger and every child created from it, so buffering
+ * and write ordering span the whole family.
+ */
+interface Sink {
+  write(entry: LogEntry, sync: boolean, onError: WriteErrorHandler): void;
+  /** Write buffered entries and wait for every write in flight. */
+  flush(): Promise<void>;
+}
+
+/** Buffered loggers whose pending entries must be written at process exit. */
+const flushAtExit = new Set<() => void>();
+let exitHookInstalled = false;
+
+function registerExitFlush(flush: () => void): void {
+  if (!isNode() || typeof process.on !== 'function') return;
+  flushAtExit.add(flush);
+  if (!exitHookInstalled) {
+    exitHookInstalled = true;
+    process.on('exit', () => {
+      for (const pending of [...flushAtExit]) {
+        try {
+          pending();
+        } catch {
+          // Nothing more can be done while the process exits.
+        }
+      }
+    });
+  }
+}
+
+const DEFAULT_SOURCE_SETTINGS: SourceSettings = { depth: 0, includeColumn: false, includeFullPath: false };
+
+function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger {
   const {
     name = DEFAULT_NAME,
     level = DEFAULT_LEVEL,
     format = DEFAULT_FORMAT,
-    colors = true,
+    colors,
     transports = [],
     redact = [],
     source = false,
@@ -68,6 +128,13 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     throw new ConfigError(`Invalid log level: ${level}`, 'level');
   }
 
+  // `name` is only written into entries when it was given explicitly.
+  const includeName = options.name !== undefined;
+
+  // Colors: explicit option, else TTY / NO_COLOR / FORCE_COLOR detection.
+  const useColors = colors ?? shouldUseColors();
+  const resolvedFormat = resolveFormat(format, useColors);
+
   // Create event emitter
   const emitter = createEmitter<LogEvents>();
 
@@ -77,7 +144,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 
   // Add default console transport if none specified
   if (transports.length === 0) {
-    activeTransports.push(consoleTransport({ colors }));
+    activeTransports.push(consoleTransport({ colors: useColors, format: resolvedFormat, timestamp }));
   } else {
     for (const transport of transports) {
       if (!transport.supports || transport.supports(env)) {
@@ -90,12 +157,12 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   const kernelContext: LogContext = {
     name,
     level: LOG_LEVELS[level],
-    format: resolveFormat(format),
-    colors,
+    format: resolvedFormat,
+    colors: useColors,
     timestamp,
     source,
     transports: activeTransports,
-    redactPaths: redact,
+    redactPaths: [...redact],
     bindings: { ...initialContext },
     correlationId: undefined,
     pigment,
@@ -117,14 +184,13 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   // Create kernel with plugins
   const kernel = createKernel<LogContext>({ context: kernelContext });
 
-  // Install core plugins
-  kernel.use(levelPlugin());
-  kernel.use(formatPlugin());
-  kernel.use(timestampPlugin());
-
-  // Install user plugins
-  for (const plugin of plugins) {
-    kernel.use(plugin);
+  // Emit on the logger's emitter and on the kernel, so plugins can subscribe
+  // with kernel.on() as well as logger.on().
+  function emit<K extends keyof LogEvents>(event: K, payload: LogEvents[K]): void {
+    emitter.emit(event, payload);
+    if (!kernel.isDestroyed()) {
+      kernel.emit(event as string, payload);
+    }
   }
 
   // Track if logger is closed
@@ -133,7 +199,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
   // Emit transport error
   function emitTransportError(transportName: string, error: unknown, entry?: LogEntry): void {
     const err = error instanceof Error ? error : new Error(String(error));
-    emitter.emit('error', { transport: transportName, error: err, entry });
+    emit('error', { transport: transportName, error: err, entry });
 
     // Fallback to stderr for critical visibility
     if (isNode()) {
@@ -141,51 +207,95 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     }
   }
 
-  // Write to transports synchronously (blocking)
-  function writeToTransportsSync(entry: LogEntry): void {
-    if (closed) return;
+  // The root logger owns the write path; children reuse their parent's.
+  const sink: Sink = parentSink ?? createRootSink();
 
-    for (const transport of activeTransports) {
-      try {
-        if (transport.writeSync) {
-          transport.writeSync(entry);
-        } else {
-          // Fallback to async write but don't await (best effort)
-          const result = transport.write(entry);
-          if (result instanceof Promise) {
-            result.catch((err) => emitTransportError(transport.name, err, entry));
-          }
-        }
-      } catch (err) {
-        emitTransportError(transport.name, err, entry);
-      }
+  function createRootSink(): Sink {
+    const dispatcher = createDispatcher(() => activeTransports);
+    // Which logger's error handler reports a buffered entry's write failure.
+    const errorHandlers = new WeakMap<LogEntry, WriteErrorHandler>();
+
+    function buffering(): boolean {
+      return !closed && kernel.hasPlugin('buffer');
     }
+
+    function writeBuffered(sync: boolean): LogEntry[] {
+      const ctx = kernel.getContext();
+      const entries = ctx.buffer ?? [];
+      if (entries.length === 0) return [];
+      ctx.buffer = [];
+      flushAtExit.delete(exitFlush);
+      for (const entry of entries) {
+        dispatcher.write(entry, sync, errorHandlers.get(entry) ?? emitTransportError);
+      }
+      return entries;
+    }
+
+    function exitFlush(): void {
+      writeBuffered(true);
+    }
+
+    bufferHooks.set(kernelContext, {
+      async flush() {
+        const entries = writeBuffered(false);
+        await dispatcher.drain();
+        return entries;
+      },
+      flushSync: () => writeBuffered(true),
+    });
+
+    return {
+      write(entry, isSync, onError) {
+        const ctx = kernel.getContext();
+        if (isSync || !buffering()) {
+          // Anything still buffered was logged earlier: write it first.
+          writeBuffered(isSync);
+          dispatcher.write(entry, isSync, onError);
+          return;
+        }
+
+        ctx.buffer.push(entry);
+        errorHandlers.set(entry, onError);
+        registerExitFlush(exitFlush);
+        if (ctx.buffer.length >= (ctx.bufferOptions.size ?? DEFAULT_BUFFER_OPTIONS.size)) {
+          writeBuffered(false);
+        }
+      },
+
+      async flush() {
+        writeBuffered(false);
+        await dispatcher.drain();
+      },
+    };
   }
 
-  // Write to transports asynchronously
-  async function writeToTransports(entry: LogEntry): Promise<void> {
-    if (closed) return;
+  // Install core plugins
+  kernel.use(levelPlugin());
+  kernel.use(formatPlugin());
+  kernel.use(timestampPlugin());
 
-    const promises: Promise<void>[] = [];
+  // The `buffer` option installs the buffer plugin (unless one is passed in).
+  if (buffer && !plugins.some((plugin) => plugin.name === 'buffer')) {
+    kernel.use(bufferPlugin(buffer));
+  }
 
-    for (const transport of activeTransports) {
-      try {
-        const result = transport.write(entry);
-        if (result instanceof Promise) {
-          promises.push(
-            result.catch((err) => {
-              emitTransportError(transport.name, err, entry);
-            })
-          );
-        }
-      } catch (err) {
-        emitTransportError(transport.name, err, entry);
-      }
+  // Install user plugins
+  for (const plugin of plugins) {
+    kernel.use(plugin);
+  }
+
+  // Redaction paths compiled once per change of ctx.redactPaths.
+  let compiledFor: string[] | undefined;
+  let compiled: CompiledRedaction | undefined;
+
+  function redactEntry(ctx: LogContext, entry: LogEntry): LogEntry {
+    const paths = ctx.redactPaths;
+    if (!paths || paths.length === 0) return entry;
+    if (paths !== compiledFor || !compiled) {
+      compiled = compileRedaction(paths);
+      compiledFor = paths;
     }
-
-    if (promises.length > 0) {
-      await Promise.all(promises);
-    }
+    return redactEntryFields(entry, compiled, redactPlaceholders.get(ctx) ?? REDACTED_VALUE);
   }
 
   // Create log entry
@@ -193,8 +303,9 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     levelNum: LogLevel,
     levelName: LogLevelName,
     msg: string,
-    data?: Record<string, unknown>,
-    error?: Error
+    data: Record<string, unknown> | undefined,
+    error: Error | undefined,
+    caller: AnyFunction
   ): LogEntry {
     const ctx = kernel.getContext();
 
@@ -202,6 +313,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     // "level", "levelName", "time" or "msg" cannot overwrite the entry's own
     // metadata.
     const entry: LogEntry = {
+      ...(includeName ? { name: ctx.name } : {}),
       ...ctx.bindings,
       ...data,
       level: levelNum,
@@ -224,7 +336,20 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       entry.correlationId = ctx.correlationId;
     }
 
-    return entry;
+    // Add the caller's location (source option or sourcePlugin)
+    if (ctx.source) {
+      const settings = sourceSettings.get(ctx) ?? DEFAULT_SOURCE_SETTINGS;
+      const location = captureCallerLocation(caller, settings.depth);
+      if (location) {
+        entry.file = settings.includeFullPath ? (location.path ?? location.file) : location.file;
+        entry.line = location.line;
+        if (settings.includeColumn && location.column) {
+          entry.column = location.column;
+        }
+      }
+    }
+
+    return redactEntry(ctx, entry);
   }
 
   // Check if level is enabled
@@ -239,12 +364,14 @@ export function createLogger(options: LoggerOptions = {}): Logger {
     return ctx.syncLevels[levelName] ?? false;
   }
 
-  // Generic log method
+  // Generic log method. `caller` is the public function the user called; the
+  // source location is taken from the frame that called it.
   function log(
     levelNum: LogLevel,
     levelName: LogLevelName,
     msgOrObj: string | object,
-    msgOrUndefined?: string
+    msgOrUndefined: string | undefined,
+    caller: AnyFunction
   ): void {
     if (!isEnabled(levelNum)) return;
 
@@ -262,48 +389,61 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       data = msgOrObj as Record<string, unknown>;
     }
 
-    const entry = createEntry(levelNum, levelName, msg, data, error);
+    const entry = createEntry(levelNum, levelName, msg, data, error, caller);
 
     // Emit events
-    emitter.emit('log', entry);
-    emitter.emit(`log:${levelName}` as keyof LogEvents, entry);
+    emit('log', entry);
+    emit(`log:${levelName}` as keyof LogEvents, entry);
 
-    if (shouldSync(levelName)) {
-      // Sync write - truly blocking for critical logs
-      writeToTransportsSync(entry);
-    } else {
-      // Async write
-      writeToTransports(entry).catch((err) => {
-        emitTransportError('logger', err, entry);
-      });
-    }
+    if (closed) return;
+
+    // Sync levels are written before this call returns (unless earlier writes
+    // to the same transport are still in flight, in which case they are queued
+    // behind them to keep call order).
+    sink.write(entry, shouldSync(levelName), emitTransportError);
+  }
+
+  // Options for child loggers: they share this logger's write path (and
+  // buffer), so they must not install a buffer of their own.
+  function childOptions(bindings: Record<string, unknown>): LoggerOptions {
+    const ctx = kernel.getContext();
+    return {
+      ...options,
+      // Carry over the level currently in effect, not the one captured in
+      // options at construction time, so a runtime setLevel() is inherited.
+      level: LEVEL_NAMES[ctx.level] ?? level,
+      context: { ...ctx.bindings, ...bindings },
+      transports: activeTransports,
+      buffer: undefined,
+      plugins: plugins.filter((plugin) => plugin.name !== 'buffer'),
+    };
   }
 
   // Create the logger object
   const logger: Logger = {
     // Log methods with overloads
-    trace(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.trace, 'trace', msgOrObj, msg);
+    trace: function trace(msgOrObj: string | object, msg?: string): void {
+      log(LOG_LEVELS.trace, 'trace', msgOrObj, msg, trace);
     },
 
-    debug(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.debug, 'debug', msgOrObj, msg);
+    debug: function debug(msgOrObj: string | object, msg?: string): void {
+      log(LOG_LEVELS.debug, 'debug', msgOrObj, msg, debug);
     },
 
-    info(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.info, 'info', msgOrObj, msg);
+    info: function info(msgOrObj: string | object, msg?: string): void {
+      log(LOG_LEVELS.info, 'info', msgOrObj, msg, info);
     },
 
-    warn(msgOrObj: string | object, msg?: string): void {
-      log(LOG_LEVELS.warn, 'warn', msgOrObj, msg);
+    warn: function warn(msgOrObj: string | object, msg?: string): void {
+      log(LOG_LEVELS.warn, 'warn', msgOrObj, msg, warn);
     },
 
-    error(msgOrObj: string | object | Error, msg?: string): void {
-      log(LOG_LEVELS.error, 'error', msgOrObj, msg);
+    error: function error(msgOrObj: string | object | Error, msg?: string): void {
+      log(LOG_LEVELS.error, 'error', msgOrObj, msg, error);
     },
 
-    fatal(msgOrObj: string | object | Error, msg?: string): void {
-      log(LOG_LEVELS.fatal, 'fatal', msgOrObj, msg);
+    fatal: function fatal(msgOrObj: string | object | Error, msg?: string): void {
+      log(LOG_LEVELS.fatal, 'fatal', msgOrObj, msg, fatal);
     },
 
     // Level management
@@ -326,28 +466,15 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 
     // Child logger
     child(bindings: Record<string, unknown>): Logger {
-      const ctx = kernel.getContext();
-      return createLogger({
-        ...options,
-        // Carry over the level currently in effect, not the one captured in
-        // options at construction time, so a runtime setLevel() is inherited.
-        level: LEVEL_NAMES[ctx.level] ?? level,
-        context: { ...ctx.bindings, ...bindings },
-        transports: activeTransports,
-      });
+      return createLoggerInternal(childOptions(bindings), sink);
     },
 
     // Correlation
     withCorrelation(id?: string): Logger {
       const ctx = kernel.getContext();
-      const correlationId = id ?? generateCorrelationId();
-      const childLogger = createLogger({
-        ...options,
-        // Same as child(): inherit the level currently in effect.
-        level: LEVEL_NAMES[ctx.level] ?? level,
-        context: { ...ctx.bindings },
-        transports: activeTransports,
-      });
+      const settings = correlationSettings.get(ctx);
+      const correlationId = id ?? (settings ? generateCorrelationIdWith(settings) : generateUuid());
+      const childLogger = createLoggerInternal(childOptions({}), sink);
       // Set correlation ID on child's context
       const childCtx = (childLogger as unknown as { _getContext: () => LogContext })._getContext?.();
       if (childCtx) {
@@ -362,36 +489,37 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       ctx.timers.set(label, performance.now());
     },
 
-    timeEnd(label: string): void {
+    timeEnd: function timeEnd(label: string): void {
       const ctx = kernel.getContext();
       const start = ctx.timers.get(label);
       if (start === undefined) {
-        logger.warn(`Timer '${label}' does not exist`);
+        log(LOG_LEVELS.warn, 'warn', `Timer '${label}' does not exist`, undefined, timeEnd);
         return;
       }
 
       const duration = performance.now() - start;
       ctx.timers.delete(label);
 
-      logger.debug({ label, duration }, `${label}: ${duration.toFixed(2)}ms`);
+      log(LOG_LEVELS.debug, 'debug', { label, duration }, `${label}: ${duration.toFixed(2)}ms`, timeEnd);
     },
 
-    async timeAsync<T>(label: string, fn: () => Promise<T>): Promise<T> {
+    timeAsync: async function timeAsync<T>(label: string, fn: () => Promise<T>): Promise<T> {
       const start = performance.now();
       try {
         return await fn();
       } finally {
         const duration = performance.now() - start;
-        logger.debug({ label, duration }, `${label}: ${duration.toFixed(2)}ms`);
+        log(LOG_LEVELS.debug, 'debug', { label, duration }, `${label}: ${duration.toFixed(2)}ms`, timeAsync);
       }
     },
 
     startTimer(label: string): () => void {
       const start = performance.now();
-      return () => {
+      const stop = (): void => {
         const duration = performance.now() - start;
-        logger.debug({ label, duration }, `${label}: ${duration.toFixed(2)}ms`);
+        log(LOG_LEVELS.debug, 'debug', { label, duration }, `${label}: ${duration.toFixed(2)}ms`, stop);
       };
+      return stop;
     },
 
     // Plugin management
@@ -420,6 +548,9 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 
     // Lifecycle
     async flush(): Promise<void> {
+      // Buffered entries and writes still in flight come first.
+      await sink.flush();
+
       const promises: Promise<void>[] = [];
 
       for (const transport of activeTransports) {
@@ -436,7 +567,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       }
 
       await Promise.all(promises);
-      emitter.emit('flush', undefined);
+      emit('flush', undefined);
     },
 
     async close(): Promise<void> {
@@ -450,31 +581,7 @@ export function createLogger(options: LoggerOptions = {}): Logger {
         ctx.flushTimerId = undefined;
       }
 
-      // Flush internal buffer if any entries are pending
-      if (ctx.buffer && ctx.buffer.length > 0) {
-        const bufferedEntries = ctx.buffer;
-        ctx.buffer = [];
-
-        // Write buffered entries synchronously to ensure they're not lost
-        for (const entry of bufferedEntries) {
-          for (const transport of activeTransports) {
-            try {
-              if (transport.writeSync) {
-                transport.writeSync(entry);
-              } else {
-                const result = transport.write(entry);
-                if (result instanceof Promise) {
-                  await result.catch((err) => emitTransportError(transport.name, err, entry));
-                }
-              }
-            } catch (err) {
-              emitTransportError(transport.name, err, entry);
-            }
-          }
-        }
-      }
-
-      // Flush transport buffers
+      // Write buffered entries, wait for writes in flight, flush transports
       await logger.flush();
 
       // Close transports
@@ -494,6 +601,9 @@ export function createLogger(options: LoggerOptions = {}): Logger {
       }
 
       await Promise.all(promises);
+
+      // Kernel subscribers hear 'close' before the kernel is destroyed.
+      if (!kernel.isDestroyed()) kernel.emit('close', undefined);
 
       // Destroy kernel
       await kernel.destroy();
@@ -515,27 +625,20 @@ export function createLogger(options: LoggerOptions = {}): Logger {
 }
 
 /**
- * Resolve format option to concrete format.
+ * Resolve the format option: `'auto'` means a human-readable line when colors
+ * are on (a TTY, or FORCE_COLOR / `colors: true`), JSON otherwise.
  */
-function resolveFormat(format: Format): Format {
-  if (format !== 'auto') {
+function resolveFormat(format: Format, colors: boolean): 'json' | 'pretty' {
+  if (format === 'json' || format === 'pretty') {
     return format;
   }
-
-  // Auto-detect based on environment
-  if (isNode()) {
-    // Use pretty for TTY, JSON otherwise
-    return process.stdout?.isTTY ? 'pretty' : 'json';
-  }
-
-  // Browser - always pretty
-  return 'pretty';
+  return colors ? 'pretty' : 'json';
 }
 
 /**
- * Generate a unique correlation ID.
+ * Generate a unique correlation ID (UUID v4 shape).
  */
-function generateCorrelationId(): string {
+function generateUuid(): string {
   // Simple UUID v4-like generation
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
     const r = (Math.random() * 16) | 0;

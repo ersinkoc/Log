@@ -32,22 +32,27 @@ console.log(log.listPlugins().map((plugin) => plugin.name));
 
       <h2>Format Plugin</h2>
       <p>
-        Resolves the <code>format</code> option (<code>'json' | 'pretty' | 'auto'</code>) into the context. In 1.1.0 the
-        console transport does not read it: its output is chosen by <code>colors</code> (colored line when{' '}
-        <code>true</code>, JSON line when <code>false</code>).
+        Stores the resolved <code>format</code> option in the context. The default console transport writes{' '}
+        <code>'json'</code> as one JSON object per line and <code>'pretty'</code> as a readable line (colored when{' '}
+        <code>colors</code> is on). The default <code>'auto'</code> picks pretty when colors are on (a TTY without{' '}
+        <code>NO_COLOR</code>, or <code>FORCE_COLOR</code>) and JSON otherwise.
       </p>
       <CodeBlock
-        code={`const log = createLogger({ colors: false });
+        code={`const log = createLogger({ format: 'json' });
 
 log.info('Hello');
-// {"level":30,"levelName":"info","time":1764590400000,"msg":"Hello"}`}
+// {"level":30,"levelName":"info","time":1764590400000,"msg":"Hello"}
+
+createLogger({ format: 'pretty', colors: false }).info('Hello');
+// [12:00:00] INFO  Hello`}
         language="typescript"
       />
 
       <h2>Timestamp Plugin</h2>
       <p>
-        Every entry gets <code>time</code> (milliseconds since the epoch). The logger's <code>timestamp</code> option does not
-        remove it in 1.1.0; to hide the time in colored console output use <code>{"consoleTransport({ timestamp: false })"}</code>.
+        Every entry gets <code>time</code> (milliseconds since the epoch). <code>timestamp: false</code> hides it in the
+        default console output (no <code>[HH:MM:SS]</code> prefix, no <code>time</code> in JSON lines); entries passed to
+        transports and events still carry it.
       </p>
 
       <h2>Core Plugin Behavior</h2>

@@ -9,14 +9,17 @@
 import type { Plugin } from '@oxog/types';
 import type { LogContext, LogEntry, BufferOptions } from '../../types.js';
 import { DEFAULT_BUFFER_OPTIONS } from '../../constants.js';
+import { bufferHooks } from '../../internal/registry.js';
 
 /**
  * Buffer plugin for async log buffering.
  *
- * This plugin:
+ * This plugin (also installed by the logger's `buffer` option):
  * - Buffers log entries for batch processing
- * - Flushes based on size or interval
- * - Respects sync levels (fatal/error bypass buffer)
+ * - Flushes when `size` entries are buffered, every `flushInterval` ms, on
+ *   `flush()` / `close()`, and at process exit
+ * - Sync levels (error/fatal by default) flush the buffer first and are then
+ *   written immediately, so call order is kept
  *
  * @example
  * ```typescript
@@ -51,6 +54,9 @@ export function bufferPlugin(options: BufferOptions = {}): Plugin<LogContext> {
             // Silently ignore flush errors in interval
           });
         }, flushInterval);
+        // The timer must not keep the process alive; pending entries are
+        // flushed at exit by the logger.
+        (ctx.flushTimerId as { unref?: () => void }).unref?.();
       }
     },
 
@@ -81,6 +87,15 @@ export function bufferEntry(ctx: LogContext, entry: LogEntry): boolean {
  * Flush the buffer asynchronously.
  */
 export async function flushBuffer(ctx: LogContext): Promise<LogEntry[]> {
+  // A logger owns this buffer: let it write the entries so they stay in order
+  // with everything else it writes.
+  const hooks = bufferHooks.get(ctx);
+  if (hooks) {
+    const entries = await hooks.flush();
+    if (entries.length > 0) ctx.emitter.emit('flush', undefined);
+    return entries;
+  }
+
   if (ctx.buffer.length === 0) {
     return [];
   }
@@ -112,6 +127,9 @@ export async function flushBuffer(ctx: LogContext): Promise<LogEntry[]> {
  * Flush the buffer synchronously.
  */
 export function flushBufferSync(ctx: LogContext): LogEntry[] {
+  const hooks = bufferHooks.get(ctx);
+  if (hooks) return hooks.flushSync();
+
   if (ctx.buffer.length === 0) {
     return [];
   }

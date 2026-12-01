@@ -1,7 +1,7 @@
 {
   "name": "@oxog/log",
-  "version": "1.1.0",
-  "description": "Blazing fast, plugin-based logging with @oxog ecosystem integration, colored output, and swappable transports",
+  "version": "1.1.1",
+  "description": "Structured, plugin-based logging for Node.js and browsers with JSON or pretty output, redaction, child loggers and swappable transports",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

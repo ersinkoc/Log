@@ -5,7 +5,7 @@
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0+-blue.svg)](https://www.typescriptlang.org/)
 [![Node.js](https://img.shields.io/badge/Node.js-18+-green.svg)](https://nodejs.org/)
 
-Blazing fast, plugin-based logging for Node.js and browsers with micro-kernel architecture.
+Structured, plugin-based logging for Node.js and browsers, built on a micro-kernel: JSON or pretty console output, redaction, child loggers and swappable transports.
 
 Part of the [@oxog ecosystem](https://github.com/ersinkoc).
 
@@ -18,10 +18,10 @@ Part of the [@oxog ecosystem](https://github.com/ersinkoc).
 - **Source Location**: Capture file and line number
 - **Performance Timing**: Built-in time/timeEnd utilities
 - **Redaction**: Mask sensitive fields from output
-- **Multiple Formats**: JSON, Pretty, Auto (based on environment)
+- **Multiple Formats**: JSON, Pretty, Auto (pretty on a color terminal, JSON when piped)
 - **Multiple Transports**: Console, Stream, File, HTTP, localStorage
 - **Hybrid Sync/Async**: Level-based synchronization with buffering
-- **Browser Support**: Native DevTools integration
+- **Browser Support**: Console transport uses the matching `console` method with `%c` level styles
 - **Zero Config**: Works out of the box with sensible defaults
 - **TypeScript First**: Full type safety and IntelliSense support
 
@@ -79,6 +79,9 @@ const reqLog = log.withCorrelation('req-abc-123');
 reqLog.info('Request received');
 reqLog.info('Processing');
 reqLog.info('Response sent');
+
+// Without an ID: a UUID, or correlationPlugin({ prefix, generator }) when installed
+const autoLog = log.withCorrelation();
 ```
 
 ### Performance Timing
@@ -102,8 +105,14 @@ const log = createLogger({
 });
 
 log.info({ user: 'john', password: 'secret123' });
-// Output: {"user":"john","password":"[REDACTED]"}
+// {"user":"john","password":"[REDACTED]","level":30,"levelName":"info","time":...,"msg":""}
 ```
+
+A bare name (`'password'`) is masked at any depth, including inside arrays. Dotted
+paths (`'user.token'`) start at the entry root, look through arrays and accept `*` /
+`[*]` wildcards (`'headers.*'`, `'items[*].secret'`). Keys are compared
+case-insensitively. Redaction happens before `log` events and every transport see
+the entry; your objects are not modified.
 
 ### Multiple Transports
 
@@ -125,15 +134,21 @@ const log = createLogger({
 ### Output Formats
 
 ```typescript
-// Structured JSON (production)
+// One JSON object per line
 const jsonLog = createLogger({ format: 'json' });
 
-// Human-readable (development)
+// Human-readable line: [12:00:00] INFO  Listening {"port":3000}
 const prettyLog = createLogger({ format: 'pretty' });
 
-// Auto-detect based on environment
+// Default: pretty when colors are on, JSON otherwise
 const autoLog = createLogger({ format: 'auto' });
 ```
+
+Colors default to on only when stdout is a TTY and `NO_COLOR` is not set;
+`FORCE_COLOR` (`0`/`false` to disable) overrides both, and `colors: true|false`
+overrides everything. So `node app.js | jq` gets plain JSON lines by default.
+`format`, `colors` and `timestamp: false` configure the default console
+transport; transports you pass in `transports` keep their own options.
 
 ### Error Handling
 
@@ -166,8 +181,11 @@ log.info('Now this appears');
 const log = createLogger({ source: true });
 
 log.info('Debug me');
-// Output: {"level":30,"file":"server.ts","line":42,"msg":"Debug me"}
+// {"level":30,"levelName":"info","time":...,"msg":"Debug me","file":"server.ts","line":42}
 ```
+
+Uses V8 stack traces (Node.js, Chromium); elsewhere no location is added.
+`sourcePlugin({ depth, includeColumn, includeFullPath })` does the same with options.
 
 ## Plugin System
 
@@ -205,14 +223,15 @@ import { createLogger } from '@oxog/log';
 
 const log = createLogger();
 
-log.info('Hello from browser!');
-log.warn('Careful!');
-log.error('Something went wrong');
+log.info('Hello from browser!');   // console.info with %c level style
+log.warn('Careful!');              // console.warn
+log.error('Something went wrong'); // console.error
 
-// Child loggers use console.group
 const child = log.child({ component: 'Auth' });
-child.info('Checking token');
+child.info('Checking token');      // extra fields passed as an object
 ```
+
+`browserPlugin()` is deprecated and has no effect on output.
 
 ## Transport Error Handling
 
@@ -239,12 +258,25 @@ const log = createLogger({
   }
 });
 
-// Fatal logs are written synchronously - safe before process.exit()
+// Fatal logs are written synchronously by transports that have writeSync()
+// (console, file), so they survive an immediate process.exit()
 process.on('uncaughtException', (err) => {
   log.fatal(err, 'Uncaught exception');
-  process.exit(1); // Log is guaranteed to be written
+  process.exit(1);
 });
 ```
+
+Lines always appear in call order: if earlier async writes to a transport are still
+in flight, a sync entry is queued behind them rather than written ahead of them.
+
+### Buffering
+
+```typescript
+const log = createLogger({ buffer: { size: 100, flushInterval: 1000 } });
+```
+
+Non-sync entries are held and written in order when 100 are buffered, every second,
+before any error/fatal entry, on `flush()` / `close()`, and at process exit.
 
 ## Efficient Redaction
 
@@ -261,7 +293,7 @@ const json = stringifyWithRedaction(
 ## Graceful Shutdown
 
 ```typescript
-// Flush buffered logs before shutdown
+// Write buffered entries and wait for pending writes
 await log.flush();
 
 // Cleanup and destroy (also flushes buffer)
@@ -276,13 +308,16 @@ Creates a new logger instance.
 
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
-| `name` | `string` | `'app'` | Logger name |
+| `name` | `string` | — | Adds a `name` field to every entry when set |
 | `level` | `LogLevelName` | `'info'` | Minimum log level |
-| `format` | `'json' \| 'pretty' \| 'auto'` | `'auto'` | Output format |
+| `format` | `'json' \| 'pretty' \| 'auto'` | `'auto'` | Default console output; auto = pretty when colored |
+| `colors` | `boolean` | TTY && !NO_COLOR | ANSI colors (FORCE_COLOR overrides the default) |
+| `timestamp` | `boolean` | `true` | Show the time in default console output |
 | `transports` | `Transport[]` | `[consoleTransport()]` | Output destinations |
-| `redact` | `string[]` | `[]` | Fields to redact |
-| `source` | `boolean` | `false` | Include source location |
-| `timestamp` | `boolean` | `true` | Include timestamp |
+| `redact` | `string[]` | `[]` | Fields to mask in every entry |
+| `source` | `boolean` | `false` | Add caller `file` and `line` |
+| `sync` | `Partial<Record<LogLevelName, boolean>>` | `{ error: true, fatal: true }` | Levels written synchronously |
+| `buffer` | `{ size?, flushInterval? }` | — | Batch non-sync entries |
 | `context` | `object` | `{}` | Static context |
 | `plugins` | `Plugin[]` | `[]` | Plugins to load |
 
@@ -312,7 +347,7 @@ Creates a new logger instance.
 - `listPlugins()` - List all plugins
 
 #### Lifecycle
-- `flush()` - Flush buffered logs
+- `flush()` - Write buffered entries and wait for pending writes
 - `close()` - Cleanup and close transports
 
 #### Level Management

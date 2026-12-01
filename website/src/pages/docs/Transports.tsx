@@ -46,9 +46,9 @@ export function Transports() {
         </tbody>
       </table>
       <p>
-        When <code>transports</code> is empty or omitted, the logger uses <code>{"consoleTransport({ colors })"}</code> with the
-        logger's <code>colors</code> option (default <code>true</code>). Transports that do not support the current
-        runtime are skipped.
+        When <code>transports</code> is empty or omitted, the logger uses <code>{"consoleTransport({ colors, format, timestamp })"}</code>{' '}
+        with the logger's options. Transports that do not support the current runtime are skipped. Each transport receives
+        entries in call order, also when synchronous error/fatal writes mix with asynchronous ones.
       </p>
 
       <h2>Console Transport</h2>
@@ -58,8 +58,9 @@ export function Transports() {
 const log = createLogger({
   transports: [
     consoleTransport({
-      colors: true,    // true: colored line, false: JSON line
-      timestamp: true, // Show [HH:MM:SS] in colored output
+      format: 'pretty', // 'json' | 'pretty' | 'auto' (pretty when colors are on)
+      colors: true,     // ANSI colors in pretty output
+      timestamp: true,  // false: no [HH:MM:SS] prefix / no "time" in JSON lines
       levelColors: { info: 'green' }
     })
   ]
@@ -67,8 +68,9 @@ const log = createLogger({
         language="typescript"
       />
       <p>
-        Called directly without <code>colors</code>, <code>consoleTransport()</code> decides from the environment
-        (<code>NO_COLOR</code>, <code>FORCE_COLOR</code>, CI, TTY).
+        Without <code>colors</code>, colors are on when stdout is a TTY and <code>NO_COLOR</code> is not set;{' '}
+        <code>FORCE_COLOR</code> overrides that (<code>0</code>/<code>false</code> disables). Without <code>format</code>, output
+        is a pretty line when colors are on and a JSON line otherwise.
       </p>
 
       <h2>File Transport</h2>

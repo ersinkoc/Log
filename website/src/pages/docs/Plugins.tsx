@@ -79,14 +79,15 @@ log.unregister('service');`}
       <h2>Observing Entries</h2>
       <p>
         There are no <code>beforeLog</code>/<code>afterLog</code> hooks. To see entries, subscribe to the logger's events
-        with <code>log.on('log', handler)</code> (or <code>'log:info'</code>, <code>'log:error'</code>, ...). Handlers run
-        before the entry is handed to the transports. Entries cannot be dropped by a plugin.
+        with <code>log.on('log', handler)</code> (or <code>'log:info'</code>, <code>'log:error'</code>, ...), or inside a
+        plugin with <code>kernel.on('log', handler)</code>. Handlers run before the entry is handed to the transports and
+        receive it already redacted. Entries cannot be dropped by a plugin.
       </p>
 
       <h2>Next Steps</h2>
       <ul>
         <li><a href="/docs/plugins/core">Core Plugins</a> - Installed on every logger</li>
-        <li><a href="/docs/plugins/optional">Optional Plugins</a> - What they do in 1.1.0</li>
+        <li><a href="/docs/plugins/optional">Optional Plugins</a> - Redaction, source location, correlation IDs, buffering</li>
         <li><a href="/docs/plugins/custom">Custom Plugins</a> - Build your own</li>
       </ul>
     </div>

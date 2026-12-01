@@ -8,6 +8,7 @@
 
 import type { Plugin } from '@oxog/types';
 import type { LogContext, LogEntry } from '../../types.js';
+import { correlationSettings } from '../../internal/registry.js';
 
 /**
  * Correlation plugin configuration options.
@@ -46,8 +47,10 @@ export function correlationPlugin(options: CorrelationPluginOptions = {}): Plugi
     name: 'correlation',
     version: '1.0.0',
 
-    install(_kernel) {
-      // Store options for ID generation
+    install(kernel) {
+      // Per-logger options: withCorrelation() without an ID uses them.
+      correlationSettings.set(kernel.getContext(), { ...options });
+      // Module-wide default for the standalone generateCorrelationId() helper.
       correlationOptions = options;
     },
   };
@@ -57,11 +60,20 @@ export function correlationPlugin(options: CorrelationPluginOptions = {}): Plugi
  * Generate a correlation ID.
  */
 export function generateCorrelationId(): string {
-  if (correlationOptions.generator) {
-    return correlationOptions.generator();
+  return generateCorrelationIdWith(correlationOptions);
+}
+
+/**
+ * Generate a correlation ID from explicit plugin options.
+ *
+ * @internal
+ */
+export function generateCorrelationIdWith(options: CorrelationPluginOptions): string {
+  if (options.generator) {
+    return options.generator();
   }
 
-  const prefix = correlationOptions.prefix ?? 'cid';
+  const prefix = options.prefix ?? 'cid';
   const random = Math.random().toString(36).substring(2, 10);
   const timestamp = Date.now().toString(36);
   return `${prefix}_${timestamp}${random}`;

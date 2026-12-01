@@ -28,22 +28,13 @@ export interface BrowserPluginOptions {
 let browserOptions: BrowserPluginOptions = {};
 
 /**
- * Browser plugin for DevTools integration.
+ * Browser plugin options holder.
  *
- * This plugin:
- * - Maps log levels to console methods
- * - Provides styled console output
- * - Uses console.group for child loggers
- *
- * @example
- * ```typescript
- * import { browserPlugin } from '@oxog/log/plugins';
- *
- * logger.use(browserPlugin({ styled: true }));
- *
- * log.info('Hello'); // Uses console.log with styling
- * log.error('Oops'); // Uses console.error with styling
- * ```
+ * @deprecated Has no effect on logger output: installing it only stores the
+ * options, which the standalone helpers in this module (`getLevelStyles`,
+ * `isGroupingEnabled`, `writeToBrowserConsole`) read. Browser output comes from
+ * the console transport, which already picks the matching `console` method and
+ * `%c` level styles. Kept for compatibility; will be removed in 2.0.
  */
 export function browserPlugin(options: BrowserPluginOptions = {}): Plugin<LogContext> {
   return {

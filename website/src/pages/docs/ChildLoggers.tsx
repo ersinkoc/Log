@@ -102,6 +102,7 @@ paymentLog.info({ amount: 99.99 }, 'Payment processed');`}
           Plugins passed in the <code>plugins</code> option (installed again on the child; plugins added later
           with <code>use()</code> are not)
         </li>
+        <li>The parent's buffer (with the <code>buffer</code> option), so parent and child lines stay in order</li>
         <li>The parent's bindings, merged with the child's</li>
       </ul>
     </div>

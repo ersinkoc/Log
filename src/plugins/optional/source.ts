@@ -9,6 +9,7 @@
 import type { Plugin } from '@oxog/types';
 import type { LogContext, LogEntry } from '../../types.js';
 import { getSourceLocation, type SourceLocation } from '../../utils/source.js';
+import { sourceSettings } from '../../internal/registry.js';
 
 /**
  * Source plugin configuration options.
@@ -49,8 +50,14 @@ export function sourcePlugin(options: SourcePluginOptions = {}): Plugin<LogConte
     install(kernel) {
       const ctx = kernel.getContext();
 
-      // Enable source tracking in context
+      // Enable source tracking in context; the logger adds `file` and `line`
+      // (and `column` with includeColumn) to every entry.
       ctx.source = true;
+      sourceSettings.set(ctx, {
+        depth: Math.max(0, options.depth ?? 0),
+        includeColumn: options.includeColumn ?? false,
+        includeFullPath: options.includeFullPath ?? false,
+      });
 
       // Expose source location function with configured depth.
       // Default is 0: getSourceLocation() already skips its own frame and the

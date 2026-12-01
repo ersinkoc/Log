@@ -7,7 +7,7 @@
  */
 
 import type { Transport, LogEntry, ConsoleTransportOptions, LogLevelName } from '../types.js';
-import { formatJson } from '../utils/format.js';
+import { formatJson, safeStringify } from '../utils/format.js';
 import { LogLevel } from '../types.js';
 import { isBrowser, shouldUseColors } from '../utils/env.js';
 
@@ -38,18 +38,26 @@ export function consoleTransport(options: ConsoleTransportOptions = {}): Transpo
     colors = shouldUseColors(),
     timestamp = true,
     levelColors = {},
+    format = 'auto',
   } = options;
 
   // Merge level colors
   const mergedColors = { ...DEFAULT_LEVEL_COLORS, ...levelColors };
 
+  // 'auto' keeps the historical behaviour: a human-readable line when colors
+  // are on, one JSON object per line otherwise.
+  const pretty = format === 'pretty' || (format !== 'json' && colors);
+
   // Format entry for Node.js output
   function formatEntry(entry: LogEntry): string {
-    if (colors) {
-      return formatWithAnsi(entry, mergedColors, timestamp);
-    } else {
-      return formatJson(entry);
+    if (pretty) {
+      return formatLine(entry, mergedColors, timestamp, colors);
     }
+    if (!timestamp) {
+      const { time: _time, ...rest } = entry;
+      return formatJson(rest as LogEntry);
+    }
+    return formatJson(entry);
   }
 
   return {
@@ -118,30 +126,34 @@ export function consoleTransport(options: ConsoleTransportOptions = {}): Transpo
 }
 
 /**
- * Format entry with ANSI colors (without pigment).
+ * Format entry as a human-readable line, with ANSI colors when enabled.
  */
-function formatWithAnsi(
+function formatLine(
   entry: LogEntry,
   levelColors: Record<LogLevelName, string>,
-  showTimestamp: boolean
+  showTimestamp: boolean,
+  colors: boolean
 ): string {
+  const paint = (code: string, text: string): string => (colors ? `${code}${text}\x1b[0m` : text);
   const parts: string[] = [];
 
   // Timestamp
   if (showTimestamp && entry.time) {
     const time = formatTime(entry.time);
-    parts.push(`\x1b[90m[${time}]\x1b[0m`);
+    parts.push(paint('\x1b[90m', `[${time}]`));
   }
 
   // Level with color
   const color = getAnsiColor(levelColors[entry.levelName] || 'white');
   const levelLabel = entry.levelName.toUpperCase().padEnd(5);
-  parts.push(`${color}${levelLabel}\x1b[0m`);
+  parts.push(paint(color, levelLabel));
 
   // Source location
   if (entry.file) {
-    const location = entry.line ? `${entry.file}:${entry.line}` : entry.file;
-    parts.push(`\x1b[90m(${location})\x1b[0m`);
+    let location = String(entry.file);
+    if (entry.line) location += `:${entry.line}`;
+    if (entry.line && entry.column) location += `:${entry.column}`;
+    parts.push(paint('\x1b[90m', `(${location})`));
   }
 
   // Message
@@ -152,12 +164,12 @@ function formatWithAnsi(
   // Extra data
   const extra = getExtraFields(entry);
   if (Object.keys(extra).length > 0) {
-    parts.push(`\x1b[90m${JSON.stringify(extra)}\x1b[0m`);
+    parts.push(paint('\x1b[90m', safeStringify(extra)));
   }
 
   // Error stack
   if (entry.err?.stack) {
-    parts.push('\n\x1b[31m' + entry.err.stack + '\x1b[0m');
+    parts.push('\n' + paint('\x1b[31m', entry.err.stack));
   }
 
   return parts.join(' ');
@@ -194,19 +206,9 @@ function formatTime(timestamp: number): string {
  * Get extra fields from entry (excluding standard fields).
  */
 function getExtraFields(entry: LogEntry): Record<string, unknown> {
-  const standardFields = new Set([
-    'level',
-    'levelName',
-    'time',
-    'msg',
-    'file',
-    'line',
-    'column',
-    'correlationId',
-    'duration',
-    'err',
-    'name',
-  ]);
+  // Fields rendered elsewhere on the line. Everything else (including
+  // correlationId, duration and name) is shown as extra data.
+  const standardFields = new Set(['level', 'levelName', 'time', 'msg', 'file', 'line', 'column', 'err']);
 
   const extra: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(entry)) {

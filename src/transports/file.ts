@@ -349,9 +349,14 @@ export function fileTransport(options: FileTransportOptions): Transport {
     },
 
     async flush(): Promise<void> {
-      if (writeStream && 'flush' in writeStream) {
-        return new Promise<void>((resolve) => {
-          (writeStream as NodeJS.WritableStream & { flush: (cb: () => void) => void }).flush(resolve);
+      // Writable streams have no flush(); an empty write calls back once every
+      // earlier write has been handed to the file. (fs.WriteStream on newer
+      // Node versions has a boolean `flush` option property, which the old
+      // `'flush' in stream` check mistook for a method.)
+      const stream = writeStream;
+      if (stream) {
+        await new Promise<void>((resolve) => {
+          stream.write('', () => resolve());
         });
       }
     },

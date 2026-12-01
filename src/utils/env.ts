@@ -71,7 +71,11 @@ export function isTTY(): boolean {
 
 /**
  * Check if colors should be enabled by default.
- * Returns true if running in TTY or browser.
+ *
+ * Follows Node.js conventions: `FORCE_COLOR` wins (`0`/`false` turn colors off,
+ * any other value turns them on); otherwise `NO_COLOR` or `TERM=dumb` turn
+ * them off; otherwise colors are used only when stdout is a TTY. Browsers
+ * always get styled output.
  *
  * @example
  * ```typescript
@@ -82,16 +86,14 @@ export function shouldUseColors(): boolean {
   if (isBrowser()) return true;
   if (!isNode()) return false;
 
-  // Check for NO_COLOR environment variable
+  const force = process.env['FORCE_COLOR'];
+  if (force !== undefined) {
+    return force !== '0' && force.toLowerCase() !== 'false';
+  }
+
   if (process.env['NO_COLOR'] !== undefined) return false;
+  if (process.env['TERM'] === 'dumb') return false;
 
-  // Check for FORCE_COLOR environment variable
-  if (process.env['FORCE_COLOR'] !== undefined) return true;
-
-  // Check if running in CI
-  if (process.env['CI'] !== undefined) return true;
-
-  // Default to TTY detection
   return isTTY();
 }
 

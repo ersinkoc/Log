@@ -17,8 +17,9 @@ const log = createLogger();`}
       />
 
       <p>
-        With no transports configured, the logger writes to the console. With the default <code>colors: true</code> each entry is one
-        colored line (<code>[HH:MM:SS] LEVEL message {"{extra fields}"}</code>); with <code>colors: false</code> it is one JSON object per line.
+        With no transports configured, the logger writes to the console. In a color terminal each entry is one colored line
+        (<code>[HH:MM:SS] LEVEL message {"{extra fields}"}</code>); when output is piped, or <code>NO_COLOR</code> is set, it is one
+        JSON object per line. <code>FORCE_COLOR</code>, <code>colors</code> and <code>format</code> override the default.
         <code>error</code> and <code>fatal</code> go to stderr, everything else to stdout.
       </p>
 
@@ -78,15 +79,16 @@ queryLog.info('Executing query');
       <CodeBlock
         code={`const log = createLogger({
   level: 'debug',                 // Minimum log level (default 'info')
-  colors: false,                  // Default console output: false = JSON lines
+  name: 'api',                    // Added to every entry as "name"
+  format: 'json',                 // 'json' | 'pretty' | 'auto' (default)
+  redact: ['password', 'user.token'], // Masked in every entry
   context: { service: 'api' },    // Fields added to every entry
   sync: { error: true, fatal: true }, // Levels written synchronously (default)
 });`}
         language="typescript"
       />
       <p>
-        See the <a href="/api">API reference</a> for every option. In 1.1.0 the <code>name</code>, <code>format</code>,{' '}
-        <code>timestamp</code>, <code>source</code>, <code>redact</code> and <code>buffer</code> options are accepted but do not change the output.
+        See the <a href="/api">API reference</a> for every option.
       </p>
 
       <h2>Next Steps</h2>

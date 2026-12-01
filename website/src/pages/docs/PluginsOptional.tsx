@@ -9,9 +9,9 @@ export function PluginsOptional() {
       </p>
 
       <p>
-        <strong>Status in 1.1.0:</strong> these plugins install and show up in <code>listPlugins()</code>, but the logger does
-        not call the functions they register. None of them changes what gets written. Where the same feature is built into the
-        logger, or an exported helper does the job, it is shown below.
+        Pass them in the <code>plugins</code> option or add them with <code>log.use()</code>. Several of them have a
+        matching logger option (<code>redact</code>, <code>source</code>, <code>buffer</code>) that does the same thing
+        without options of its own.
       </p>
       <CodeBlock
         code={`import { createLogger } from '@oxog/log';
@@ -28,24 +28,38 @@ console.log(log.listPlugins().map((plugin) => plugin.name));
 
       <h2>Redact Plugin</h2>
       <p>
-        <code>{"redactPlugin({ paths, placeholder })"}</code> is meant to mask fields, but entries are not redacted in 1.1.0.
-        Redact objects before logging them with <code>redactFields()</code>:
+        <code>{"redactPlugin({ paths, placeholder })"}</code> masks fields in every entry, in addition to the logger's{' '}
+        <code>redact</code> option. <code>{"redactPlugin(['apiKey'])"}</code> is a shorthand for{' '}
+        <code>{"{ paths: ['apiKey'] }"}</code>. Path rules are described under{' '}
+        <a href="/docs/structured">Structured Logging</a>.
       </p>
       <CodeBlock
-        code={`import { createLogger, redactFields } from '@oxog/log';
+        code={`import { createLogger, redactPlugin } from '@oxog/log';
 
-const log = createLogger({ colors: false });
+const log = createLogger({
+  colors: false,
+  plugins: [redactPlugin({ paths: ['password'], placeholder: '***' })]
+});
 
-log.info(redactFields({ user: 'john', password: 'secret' }, ['password']), 'Login');
-// {"user":"john","password":"[REDACTED]","level":30,"levelName":"info","time":...,"msg":"Login"}`}
+log.info({ user: 'john', password: 'secret' }, 'Login');
+// {"user":"john","password":"***","level":30,"levelName":"info","time":...,"msg":"Login"}`}
         language="typescript"
       />
 
       <h2>Source Plugin</h2>
       <p>
-        <code>{"sourcePlugin({ depth })"}</code> is meant to add the caller's file and line. In 1.1.0 entries do not get{' '}
-        <code>file</code>/<code>line</code> fields.
+        <code>{"sourcePlugin({ depth, includeColumn, includeFullPath })"}</code> adds the caller's <code>file</code> and{' '}
+        <code>line</code> (and <code>column</code>) to every entry, like the <code>source: true</code> option.{' '}
+        <code>depth</code> skips that many extra frames, for loggers wrapped in your own helper. Locations come from V8
+        stack traces (Node.js, Chromium); elsewhere no fields are added.
       </p>
+      <CodeBlock
+        code={`const log = createLogger({ colors: false, plugins: [sourcePlugin({ includeColumn: true })] });
+
+log.info('Here');
+// {"level":30,"levelName":"info","time":...,"msg":"Here","file":"server.ts","line":12,"column":5}`}
+        language="typescript"
+      />
 
       <h2>Timing Plugin</h2>
       <p>
@@ -66,22 +80,42 @@ const users = await log.timeAsync('load-users', () => database.query('SELECT * F
 
       <h2>Correlation Plugin</h2>
       <p>
-        Not needed: <code>log.withCorrelation(id?)</code> is built in (see <a href="/docs/child-loggers">Child Loggers</a>).
-        The plugin's <code>prefix</code> and <code>generator</code> options are not used by <code>withCorrelation()</code>,
-        which generates a UUID when no ID is passed.
+        <code>log.withCorrelation(id?)</code> is built in (see <a href="/docs/child-loggers">Child Loggers</a>). Without an
+        ID it generates a UUID, or, when <code>{"correlationPlugin({ prefix, generator })"}</code> is installed on that
+        logger, an ID from the plugin's <code>generator</code> or <code>prefix</code>:
       </p>
+      <CodeBlock
+        code={`import { createLogger, correlationPlugin } from '@oxog/log';
+
+const log = createLogger({ colors: false, plugins: [correlationPlugin({ prefix: 'req' })] });
+
+log.withCorrelation().info('Request received');
+// {...,"msg":"Request received","correlationId":"req_mx4j9xsbbme7hljm"}`}
+        language="typescript"
+      />
 
       <h2>Buffer Plugin</h2>
       <p>
-        <code>{"bufferPlugin({ size, flushInterval })"}</code> (and the <code>buffer</code> logger option) are meant to batch
-        entries. In 1.1.0 entries are still written immediately. For batched delivery over the network use{' '}
-        <code>httpTransport</code>, which batches by itself.
+        <code>{"bufferPlugin({ size, flushInterval })"}</code> (also installed by the <code>buffer</code> logger option) holds
+        non-sync entries and writes them in order when <code>size</code> entries are buffered (default 100), every{' '}
+        <code>flushInterval</code> ms (default 1000, <code>0</code> disables the timer), before any error/fatal entry, on{' '}
+        <code>flush()</code> / <code>close()</code>, and at process exit. Child loggers share their parent's buffer. The
+        timer does not keep the process alive.
       </p>
+      <CodeBlock
+        code={`const log = createLogger({ buffer: { size: 50, flushInterval: 500 } });
+
+log.info('queued');
+log.error('written now, after "queued"');
+await log.flush();`}
+        language="typescript"
+      />
 
       <h2>Browser Plugin</h2>
       <p>
-        <code>{"browserPlugin({ grouping, styled, styles })"}</code> only stores its options in 1.1.0. Browser output comes
-        from the console transport, which already uses the matching <code>console</code> method and <code>%c</code> styles.
+        <code>{"browserPlugin({ grouping, styled, styles })"}</code> is deprecated: it only stores its options and has no
+        effect on output. Browser output comes from the console transport, which already uses the matching{' '}
+        <code>console</code> method and <code>%c</code> styles.
       </p>
     </div>
   );

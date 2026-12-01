@@ -11,7 +11,8 @@ export function Structured() {
       <h2>Basic Usage</h2>
       <p>
         Pass an object as the first argument, message as the second. The examples on this page use{' '}
-        <code>colors: false</code>, which makes the console transport print one JSON object per line:
+        <code>colors: false</code>, which (with the default <code>format: 'auto'</code>) makes the console transport print
+        one JSON object per line:
       </p>
       <CodeBlock
         code={`import { createLogger } from '@oxog/log';
@@ -62,20 +63,42 @@ reqLog.info({ userId: 456 }, 'Processing request');
 
       <h2>Redacting Sensitive Data</h2>
       <p>
-        The <code>redact</code> logger option and <code>redactPlugin()</code> are accepted, but in 1.1.0 they are not applied
-        to log entries: fields are written unchanged. Until that is fixed, redact objects yourself with the exported{' '}
-        <code>redactFields()</code> (or <code>createRedactor()</code>) before logging them:
+        The <code>redact</code> option masks fields in every entry before <code>log</code> events and any transport see it.
+        Your objects are not modified.
       </p>
       <CodeBlock
-        code={`import { createLogger, redactFields } from '@oxog/log';
+        code={`import { createLogger } from '@oxog/log';
 
-const log = createLogger({ colors: false });
+const log = createLogger({
+  colors: false,
+  redact: ['password', 'user.token', 'cards[*].number']
+});
 
-const attempt = { user: 'john', password: 'secret123' };
-log.info(redactFields(attempt, ['password']), 'Login attempt');
-// {"user":"john","password":"[REDACTED]","level":30,"levelName":"info","time":1764590400000,"msg":"Login attempt"}`}
+log.info({
+  password: 'secret123',
+  user: { name: 'john', token: 'abc' },
+  cards: [{ number: '4111111111111111', brand: 'visa' }]
+}, 'Login attempt');
+// {"password":"[REDACTED]","user":{"name":"john","token":"[REDACTED]"},
+//  "cards":[{"number":"[REDACTED]","brand":"visa"}],"level":30,"levelName":"info","time":...,"msg":"Login attempt"}`}
         language="typescript"
       />
+      <ul>
+        <li>A bare name (<code>'password'</code>) matches that key at any depth, inside nested objects and arrays</li>
+        <li>
+          A dotted path (<code>'user.token'</code>) starts at the entry root; arrays on the way are looked through, so{' '}
+          <code>'cards.number'</code> also covers every card
+        </li>
+        <li>
+          <code>*</code> matches any key or index (<code>'headers.*'</code>), <code>[*]</code> any index, and a number one
+          index (<code>'cards.0.number'</code>)
+        </li>
+        <li>Keys are compared case-insensitively; <code>level</code>, <code>levelName</code>, <code>time</code> and <code>msg</code> of the entry itself are never masked</li>
+      </ul>
+      <p>
+        To redact an object outside of logging, use the exported <code>redactFields()</code> or{' '}
+        <code>stringifyWithRedaction()</code>.
+      </p>
 
       <h2>Best Practices</h2>
       <ul>

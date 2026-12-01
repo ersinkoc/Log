@@ -1,6 +1,7 @@
 # @oxog/log
 
-Blazing fast, plugin-based logging for Node.js and browsers with micro-kernel architecture.
+Structured, plugin-based logging for Node.js and browsers, built on a micro-kernel
+(@oxog/plugin). JSON or pretty console output, redaction, child loggers, swappable transports.
 
 ## Quick Start
 
@@ -9,6 +10,8 @@ import { createLogger } from '@oxog/log';
 
 const log = createLogger();
 log.info('Hello, world!');
+// piped / NO_COLOR: {"level":30,"levelName":"info","time":1764590400000,"msg":"Hello, world!"}
+// color terminal:   [12:00:00] INFO  Hello, world!
 ```
 
 ## Installation
@@ -23,6 +26,7 @@ npm install @oxog/log
 
 ```ts
 const log = createLogger({ name: 'my-app', level: 'debug' });
+// name, when set, is added to every entry: {"name":"my-app",...}
 ```
 
 ### Log Levels
@@ -40,7 +44,7 @@ log.fatal('fatal');     // 60
 
 ```ts
 log.info({ userId: 123, action: 'login' }, 'User logged in');
-// Output: {"level":30,"userId":123,"action":"login","msg":"User logged in"}
+// {"userId":123,"action":"login","level":30,"levelName":"info","time":...,"msg":"User logged in"}
 ```
 
 ### Child Loggers
@@ -48,7 +52,7 @@ log.info({ userId: 123, action: 'login' }, 'User logged in');
 ```ts
 const dbLog = log.child({ module: 'database' });
 dbLog.info('Connected');
-// Output: {"level":30,"module":"database","msg":"Connected"}
+// {"module":"database","level":30,"levelName":"info","time":...,"msg":"Connected"}
 ```
 
 ### Correlation ID
@@ -56,21 +60,25 @@ dbLog.info('Connected');
 ```ts
 const reqLog = log.withCorrelation('req-abc-123');
 reqLog.info('Step 1');
-reqLog.info('Step 2');
-// Both entries have: {"correlationId":"req-abc-123"}
+// {...,"msg":"Step 1","correlationId":"req-abc-123"}
+
+log.withCorrelation(); // generated: a UUID, or correlationPlugin({ prefix, generator }) when installed
 ```
 
 ### Performance Timing
 
 ```ts
+const log = createLogger({ level: 'debug' });
 log.time('operation');
 // ...do work...
 log.timeEnd('operation');
-// Output: {"level":30,"duration":45,"unit":"ms","msg":"operation"}
+// {"label":"operation","duration":45.23,"level":20,"levelName":"debug","time":...,"msg":"operation: 45.23ms"}
 
 const end = log.startTimer('api-call');
 await fetch('/api/data');
 end();
+
+const result = await log.timeAsync('load', () => loadData());
 ```
 
 ### Error Handling
@@ -80,19 +88,14 @@ try {
   await riskyOperation();
 } catch (error) {
   log.error(error, 'Operation failed');
-  // Includes error.stack automatically
+  // entry.err = { name, message, stack }
 }
-
-log.fatal(new Error('Cannot start'), 'Fatal error');
 ```
 
 ### Level Management
 
 ```ts
 log.setLevel('warn');
-log.debug('Hidden');  // Below minimum
-log.warn('Visible');   // Above minimum
-
 log.isLevelEnabled('error');  // true
 log.isLevelEnabled('debug');  // false
 ```
@@ -100,57 +103,88 @@ log.isLevelEnabled('debug');  // false
 ### Redaction
 
 ```ts
-const log = createLogger({ redact: ['password', 'token'] });
-log.info({ password: 'secret' });
-// Output: {"password":"[REDACTED]"}
+const log = createLogger({ redact: ['password', 'user.token', 'items[*].secret'] });
+log.info({ password: 'secret', user: { token: 't' } });
+// {"password":"[REDACTED]","user":{"token":"[REDACTED]"},"level":30,...}
 ```
+
+A bare name matches at any depth (arrays included); dotted paths start at the root, look
+through arrays and accept `*` / `[*]`; keys compare case-insensitively. Applied before
+`log` events and every transport; the caller's objects are not modified.
+`redactPlugin({ paths, placeholder })` (or `redactPlugin(['apiKey'])`) adds paths.
 
 ### Source Location
 
 ```ts
 const log = createLogger({ source: true });
 log.info('Debug me');
-// Output: {"level":30,"file":"app.ts","line":42,"msg":"Debug me"}
+// {...,"msg":"Debug me","file":"app.ts","line":42}
 ```
 
-### Multiple Formats
+V8 stack traces only (Node.js, Chromium). `sourcePlugin({ depth, includeColumn, includeFullPath })`.
+
+### Formats and Colors
 
 ```ts
-const jsonLog = createLogger({ format: 'json' });
-const prettyLog = createLogger({ format: 'pretty' });
-const autoLog = createLogger({ format: 'auto' });
+createLogger({ format: 'json' });   // one JSON object per line
+createLogger({ format: 'pretty' }); // [12:00:00] INFO  msg {"extra":1}
+createLogger({ format: 'auto' });   // default: pretty when colors are on, else JSON
+createLogger({ colors: false });    // colors default: stdout is a TTY && !NO_COLOR; FORCE_COLOR overrides
+createLogger({ timestamp: false }); // no time in console output (entries still carry `time`)
 ```
+
+`format`, `colors`, `timestamp` configure the default console transport only.
 
 ### Transports
 
 ```ts
-import { consoleTransport, fileTransport, streamTransport } from '@oxog/log';
+import { createLogger, consoleTransport, fileTransport, streamTransport } from '@oxog/log';
 
 const log = createLogger({
   transports: [
-    consoleTransport({ colors: true }),
-    fileTransport({ path: './app.log' }),
+    consoleTransport({ format: 'pretty', colors: true }),
+    fileTransport({ path: './app.log', maxSize: '10MB', maxFiles: 5 }),
     streamTransport({ stream: process.stdout })
   ]
 });
 ```
 
+### Sync Writes and Ordering
+
+```ts
+// error/fatal are written synchronously by default (via writeSync on console/file)
+const log = createLogger({ sync: { fatal: true, error: true } });
+```
+
+Lines keep call order: a sync entry is queued behind async writes still in flight.
+
+### Buffering
+
+```ts
+const log = createLogger({ buffer: { size: 100, flushInterval: 1000 } });
+// written when full, on the interval, before error/fatal, on flush()/close(), at exit
+```
+
 ### Plugin System
 
 ```ts
-import { redactPlugin, sourcePlugin } from '@oxog/log';
+import { createLogger, redactPlugin, sourcePlugin } from '@oxog/log';
 
 const log = createLogger({
   plugins: [redactPlugin(['apiKey']), sourcePlugin()]
 });
+
+// Plugins can subscribe to log events on the kernel
+log.use({
+  name: 'audit',
+  version: '1.0.0',
+  install(kernel) {
+    kernel.on('log:error', (entry) => notify(entry));
+  }
+});
 ```
 
-### Browser Support
-
-```ts
-const log = createLogger();
-log.info('Hello from browser!');
-```
+`browserPlugin()` is deprecated and has no effect on output.
 
 ### Transport Error Handling
 
@@ -160,47 +194,43 @@ log.on('error', ({ transport, error, entry }) => {
 });
 ```
 
-### Sync Logging for Critical Logs
+### Efficient Redaction of Arbitrary Objects
 
 ```ts
-// Fatal/error logs are sync by default - written before process.exit()
-const log = createLogger({
-  sync: { fatal: true, error: true }
-});
-```
-
-### Efficient Redaction
-
-```ts
-import { stringifyWithRedaction } from '@oxog/log';
+import { stringifyWithRedaction, redactFields } from '@oxog/log';
 const json = stringifyWithRedaction(data, ['password', 'token']);
+const copy = redactFields(data, ['user.password']);
 ```
 
 ### Graceful Shutdown
 
 ```ts
-await log.flush();
-await log.destroy();
+await log.flush();  // buffered entries + pending writes
+await log.close();  // flush, close transports, destroy plugins
 ```
 
 ## Type Exports
 
 ```ts
-import {
-  createLogger,
+import type {
   Logger,
-  LogLevel,
+  LoggerOptions,
   LogEntry,
-  LogPlugin,
+  LogContext,
+  LogEvents,
+  LogLevelName,
+  Format,
   Transport,
   ConsoleTransportOptions,
   FileTransportOptions,
   HttpTransportOptions,
   StreamTransportOptions,
-  LocalStorageTransportOptions
+  LocalStorageTransportOptions,
+  BufferOptions
 } from '@oxog/log';
+import { createLogger, LogLevel } from '@oxog/log';
 
-import { levelPlugin, formatPlugin, timestampPlugin } from '@oxog/log/plugins';
+import { levelPlugin, formatPlugin, timestampPlugin, redactPlugin } from '@oxog/log/plugins';
 import { consoleTransport, fileTransport, streamTransport, httpTransport, localStorageTransport } from '@oxog/log/transports';
 ```
 

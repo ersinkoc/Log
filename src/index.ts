@@ -135,6 +135,7 @@ export {
   isSensitive,
   createRedactor,
   autoRedact,
+  stringifyWithRedaction,
 } from './utils/redact.js';
 
 export {

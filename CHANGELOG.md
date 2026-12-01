@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.1] - 2026-12-01
+
+### Fixed
+- **Security:** the `redact` option and `redactPlugin()` did not redact anything; secrets were written as-is. Every entry is now redacted before `log` events and every transport (console, file, stream, HTTP, localStorage, custom) see it. A bare name (`'password'`) is masked at any depth, including inside arrays; dotted paths (`'user.token'`) start at the entry root, look through arrays and accept `*` / `[*]` wildcards and numeric indices. Keys are compared case-insensitively, and the objects you log are not modified. `redactPlugin()` also accepts an array of paths, as the README showed.
+- The `format` option was ignored and console output depended only on `colors`, which defaulted to `true`, so piped output and `NO_COLOR` still got ANSI codes. `format: 'json' | 'pretty'` now works, and `colors` defaults to on only when stdout is a TTY and `NO_COLOR` is not set (`FORCE_COLOR` overrides; `0`/`false` disables). The default `'auto'` format is pretty when colors are on and JSON otherwise, so `colors: true|false` behaves as before. `consoleTransport()` gained a `format` option.
+- `name` is added to every entry when set (it was never written).
+- `timestamp: false` now removes the time from the default console output (pretty and JSON lines). Entries passed to transports and events still carry `time`.
+- `source: true` and `sourcePlugin({ depth, includeColumn, includeFullPath })` now add the caller's `file` and `line` (and `column`) on V8 runtimes.
+- `withCorrelation()` without an ID now uses the installed `correlationPlugin({ prefix, generator })`, per logger, instead of always generating a UUID.
+- The `buffer` option and `bufferPlugin()` now buffer entries: they are written when `size` is reached, every `flushInterval` ms, before any sync-level (error/fatal) entry, on `flush()` / `close()`, and at process exit. Child loggers share their parent's buffer. The interval timer no longer keeps the process alive.
+- `kernel.on('log')` (and the other log events) inside a plugin never fired; events are now emitted on the plugin kernel as well as the logger.
+- Colored (pretty) console output hid `correlationId`, `duration` and `name`; they are shown with the other extra fields, and the source location includes the column when present.
+- error/fatal entries were written synchronously ahead of earlier info/warn entries still being written, so lines appeared out of order (for example with `fileTransport`). Each transport now receives entries in call order; a sync entry is queued behind writes still in flight. `flush()` also waits for those writes.
+- `fileTransport` `flush()` (called by `flush()` and `close()`) failed with "writeStream.flush is not a function" on current Node.js versions.
+- `stringifyWithRedaction`, documented in the README, is now exported from `@oxog/log`.
+
+### Deprecated
+- `browserPlugin()` has no effect on logger output (browser output comes from the console transport); it is kept for compatibility.
+
+### Changed
+- package.json description no longer claims "blazing fast".
+
 ## [1.1.0] - 2026-11-30
 
 ### Fixed

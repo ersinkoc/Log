@@ -83,7 +83,8 @@ if (log.isLevelEnabled('trace')) {
       <p>
         Error and fatal levels (<code>error</code>, <code>fatal</code>) are logged synchronously
         by default to ensure critical messages are captured before process exit. Change this with the{' '}
-        <code>sync</code> option, e.g. <code>{"createLogger({ sync: { warn: true } })"}</code>.
+        <code>sync</code> option, e.g. <code>{"createLogger({ sync: { warn: true } })"}</code>. Lines still appear in call
+        order: if earlier entries are still being written to a transport, a synchronous entry waits behind them.
       </p>
       <p>
         A child logger copies its parent's level when it is created; calling <code>setLevel()</code> on the parent
