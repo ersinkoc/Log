@@ -117,6 +117,22 @@ describe('sourcePlugin', () => {
 });
 
 describe('addSourceLocation', () => {
+  it('should leave the entry untouched when the depth is beyond the stack', () => {
+    const entry: LogEntry = {
+      level: 30,
+      levelName: 'info',
+      time: Date.now(),
+      msg: 'test',
+    };
+
+    const result = addSourceLocation(entry, 10_000, { includeColumn: true, includeFullPath: true });
+
+    expect(result).toBe(entry);
+    expect(entry.file).toBeUndefined();
+    expect(entry.line).toBeUndefined();
+    expect(entry.column).toBeUndefined();
+  });
+
   it('should add source location to entry', () => {
     const entry: LogEntry = {
       level: 30,

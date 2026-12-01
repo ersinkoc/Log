@@ -24,6 +24,20 @@ describe('LogError', () => {
     expect(error).toBeInstanceOf(Error);
   });
 
+  it('should still work where Error.captureStackTrace is unavailable', () => {
+    const original = Error.captureStackTrace;
+    // Non-V8 runtimes (e.g. Firefox, Safari) have no captureStackTrace.
+    (Error as { captureStackTrace?: unknown }).captureStackTrace = undefined;
+    try {
+      const error = new LogError('no v8', 'CODE');
+      expect(error.name).toBe('LogError');
+      expect(error.code).toBe('CODE');
+      expect(error).toBeInstanceOf(Error);
+    } finally {
+      Error.captureStackTrace = original;
+    }
+  });
+
   it('should include cause when provided', () => {
     const cause = new Error('original error');
     const error = new LogError('wrapped', 'CODE', cause);

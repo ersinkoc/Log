@@ -12,7 +12,6 @@ export default defineConfig({
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],
-      all: false, // Only include files that are imported by tests
       exclude: [
         'tests/**',
         'examples/**',
