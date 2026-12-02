@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-02
+
 ### Fixed
 - `fileTransport()` rotation no longer deletes unrelated files. Pruning old rotations (`maxFiles`) removed every file in the log directory whose name started with the log's base name, so with `path: 'logs/app.log'` files such as `app-config.json` or `application.ts` were deleted; for a path without an extension (`'logs/app'`) it matched every file in the directory, and the rotated files were written to the current working directory as `.<timestamp>` instead of next to the log. Only the transport's own rotated files (`<name>.<timestamp><ext>`, optionally `.gz`) are pruned now, and an extension-less log rotates to `logs/app.<timestamp>`.
 - A Map, Set or Error that contains itself (`map.set('self', map)`, `err.self = err`) made JSON serialization overflow the stack, so the whole log line was lost (and `safeStringify()` / `stringifyWithRedaction()` threw `RangeError`). The reference is written as `"[Circular]"`, as for plain objects.
