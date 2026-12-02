@@ -2,7 +2,7 @@
  * Formatting and redaction helpers: values and options the main tests skip.
  */
 import { describe, it, expect } from 'vitest';
-import { formatPretty, safeStringify } from '../../../src/utils/format.js';
+import { formatErrorBlock, formatPretty, safeStringify } from '../../../src/utils/format.js';
 import {
   autoRedact,
   createRedactingReplacer,
@@ -88,5 +88,59 @@ describe('autoRedact', () => {
     expect(autoRedact({ list: ['plain', { password: 'p' }] })).toEqual({
       list: ['plain', { password: '[REDACTED]' }],
     });
+  });
+});
+
+describe('formatErrorBlock', () => {
+  type Err = NonNullable<LogEntry['err']>;
+
+  it('shows nothing beyond the message for a bare error', () => {
+    expect(formatErrorBlock(undefined)).toBeUndefined();
+    expect(formatErrorBlock({ name: 'E', message: 'm' })).toBeUndefined();
+  });
+
+  it('describes an error without a stack, with an object code and a non-string name', () => {
+    expect(formatErrorBlock({ name: 'E', message: 'm', code: 'C' })).toBe('E: m\ncode: C');
+    const odd = { name: 1, message: 2, code: { n: 1 } } as unknown as Err;
+    expect(formatErrorBlock(odd)).toBe('Error: \ncode: {"n":1}');
+  });
+
+  it('marks repeated causes and cuts long chains', () => {
+    const self = { name: 'E', message: 'm' } as Err;
+    self.cause = self;
+    expect(formatErrorBlock(self)).toBe('E: m\nCaused by: [Circular]');
+    expect(formatErrorBlock({ name: 'E', message: 'm', cause: '[Circular]' })).toBe(
+      'E: m\nCaused by: [Circular]'
+    );
+
+    let deep: Record<string, unknown> = { message: 'd0' };
+    for (let i = 1; i < 30; i++) deep = { message: `d${i}`, cause: deep };
+    const block = formatErrorBlock({ name: 'E', message: 'top', cause: deep })!;
+    expect(block.split('\n')).toHaveLength(12);
+    expect(block.endsWith('Caused by: ...')).toBe(true);
+  });
+
+  it('writes non-error causes as text or JSON', () => {
+    expect(formatErrorBlock({ name: 'E', message: 'm', cause: { reason: 'x' } })).toBe(
+      'E: m\nCaused by: {"reason":"x"}'
+    );
+    expect(formatErrorBlock({ name: 'E', message: 'm', cause: null })).toBe(
+      'E: m\nCaused by: null'
+    );
+  });
+
+  it('is coloured as one block by formatPretty', () => {
+    const line = formatPretty(
+      {
+        level: 50,
+        levelName: 'error',
+        time: 0,
+        msg: '',
+        err: { name: 'E', message: 'm', code: 'C' },
+      },
+      fakePigment,
+      { timestamp: false }
+    );
+    expect(line.endsWith('\n<red>E: m\ncode: C</red>')).toBe(true);
   });
 });

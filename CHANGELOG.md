@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 - `logger.error(err)` (and `fatal`) wrote only the error's `name`, `message` and `stack`; `code`, `cause` and custom fields such as `statusCode` were dropped, although the `err` type declares `code`. `err` now also holds the error's own enumerable fields, `code` (even when not enumerable) and `cause`, serialized the same way when it is an Error, so a whole cause chain is kept; an error that reappears in its own chain is written as `"[Circular]"`, and a throwing getter as `"[Getter threw: ...]"`. The `err` type gained `cause` and an index signature.
 - `fileTransport()`: two rotations in the same millisecond produced the same rotated file name, so the second rename overwrote the first rotated file and its lines were lost. A counter is added instead (`app.<timestamp>-1.log`), and `maxFiles` prunes those names too.
+- Pretty output (`format: 'pretty'`, `formatPretty()`) showed only the error's stack, so the `code` and `cause` now kept in `err` were visible only in JSON. Below the stack it now prints `code: <code>` and one compact `Caused by: Name: message [code]` line per cause (a repeated cause as `[Circular]`, at most 10).
+
+### Changed
+- The bundled `@oxog/pigment` is 1.3.0 (was 1.1.1). Log still bundles the full instance because `LogContext.pigment` is typed as the full chainable `Pigment`.
 
 ### Internal
 - Test coverage now includes `logger.ts`, the file and stream transports and the format and redaction utilities (they were excluded from the 100% thresholds); unreachable fallbacks found on the way were removed.

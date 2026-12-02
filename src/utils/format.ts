@@ -202,12 +202,71 @@ export function formatPretty(
     parts.push(pigment ? pigment.dim(extraStr) : extraStr);
   }
 
-  // Error stack
-  if (entry.err?.stack) {
-    parts.push('\n' + (pigment ? pigment.red(entry.err.stack) : entry.err.stack));
+  // Error: stack, code and cause chain
+  const errorBlock = formatErrorBlock(entry.err);
+  if (errorBlock) {
+    parts.push('\n' + (pigment ? pigment.red(errorBlock) : errorBlock));
   }
 
   return parts.join(' ');
+}
+
+/** Causes shown below an error before the chain is cut off. */
+const MAX_CAUSES = 10;
+
+/** Text for a value of unknown type: objects as JSON, everything else via String(). */
+function plainText(value: unknown): string {
+  return typeof value === 'object' && value !== null ? safeStringify(value) : String(value);
+}
+
+/** `Name: message [code]` for one error-like value (an entry's `err` or a cause). */
+function describeError(value: Record<string, unknown>, withCode = true): string {
+  const name = typeof value['name'] === 'string' ? value['name'] : 'Error';
+  const message = typeof value['message'] === 'string' ? value['message'] : '';
+  const code = withCode && value['code'] !== undefined ? ` [${plainText(value['code'])}]` : '';
+  return `${name}: ${message}${code}`;
+}
+
+/**
+ * The error part of a pretty line: the stack (or `Name: message` without one),
+ * `code: ...` when the error has a code, then one compact `Caused by: ...` line
+ * per cause. A cause seen before in the chain is shown as `[Circular]`.
+ * Returns undefined when there is nothing to show beyond the message.
+ *
+ * @internal
+ */
+export function formatErrorBlock(err: LogEntry['err']): string | undefined {
+  if (!err || typeof err !== 'object') return undefined;
+  const hasCode = err.code !== undefined;
+  const hasCause = err.cause !== undefined;
+  if (!err.stack && !hasCode && !hasCause) return undefined;
+
+  // The code gets a line of its own below, so the header leaves it out.
+  const lines = [err.stack || describeError(err, false)];
+  if (hasCode) lines.push(`code: ${plainText(err.code)}`);
+
+  const seen = new Set<unknown>([err]);
+  let cause: unknown = err.cause;
+  for (let depth = 0; cause !== undefined; depth++) {
+    if (depth === MAX_CAUSES) {
+      lines.push('Caused by: ...');
+      break;
+    }
+    if (cause === '[Circular]' || seen.has(cause)) {
+      lines.push('Caused by: [Circular]');
+      break;
+    }
+    if (cause === null || typeof cause !== 'object') {
+      lines.push(`Caused by: ${plainText(cause)}`);
+      break;
+    }
+    seen.add(cause);
+    const record = cause as Record<string, unknown>;
+    lines.push(`Caused by: ${'message' in record ? describeError(record) : safeStringify(record)}`);
+    cause = record['cause'];
+  }
+
+  return lines.join('\n');
 }
 
 /**

@@ -7,7 +7,7 @@
  */
 
 import type { Transport, LogEntry, ConsoleTransportOptions, LogLevelName } from '../types.js';
-import { formatJson, safeStringify } from '../utils/format.js';
+import { formatErrorBlock, formatJson, safeStringify } from '../utils/format.js';
 import { LogLevel } from '../types.js';
 import { isBrowser, shouldUseColors } from '../utils/env.js';
 
@@ -167,9 +167,10 @@ function formatLine(
     parts.push(paint('\x1b[90m', safeStringify(extra)));
   }
 
-  // Error stack
-  if (entry.err?.stack) {
-    parts.push('\n' + paint('\x1b[31m', entry.err.stack));
+  // Error: stack, code and cause chain
+  const errorBlock = formatErrorBlock(entry.err);
+  if (errorBlock) {
+    parts.push('\n' + paint('\x1b[31m', errorBlock));
   }
 
   return parts.join(' ');
