@@ -2,7 +2,7 @@ export const PACKAGE_NAME = '@oxog/log';
 export const PACKAGE_SHORT_NAME = 'log';
 export const GITHUB_REPO = 'ersinkoc/log';
 export const NPM_PACKAGE = '@oxog/log';
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 export const DESCRIPTION = 'Plugin-based logging for Node.js and browsers, built on the @oxog ecosystem';
 export const DOMAIN = 'log.oxog.dev';
 
