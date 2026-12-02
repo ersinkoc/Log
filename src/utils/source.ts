@@ -222,12 +222,7 @@ export function isInternalFrame(
   location: SourceLocation,
   internalPatterns: string[] = []
 ): boolean {
-  const defaultPatterns = [
-    '@oxog/log',
-    'node_modules',
-    'internal/',
-    '<anonymous>',
-  ];
+  const defaultPatterns = ['@oxog/log', 'node_modules', 'internal/', '<anonymous>'];
 
   const patterns = [...defaultPatterns, ...internalPatterns];
   const pathToCheck = location.path || location.file;
@@ -240,9 +235,9 @@ export function isInternalFrame(
     // Bare pattern such as "node_modules": it identifies a directory, so it
     // can only ever appear in the path — comparing it against the bare file
     // name ("index.js") never matched and let library frames through.
-    return pathToCheck.includes(pattern) ||
-      location.file === pattern ||
-      location.file.includes(pattern);
+    return (
+      pathToCheck.includes(pattern) || location.file === pattern || location.file.includes(pattern)
+    );
   });
 }
 

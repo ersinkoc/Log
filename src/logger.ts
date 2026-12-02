@@ -41,7 +41,11 @@ import { bufferPlugin } from './plugins/optional/buffer.js';
 import { generateCorrelationIdWith } from './plugins/optional/correlation.js';
 import { ConfigError } from './errors.js';
 import { createDispatcher, type WriteErrorHandler } from './internal/dispatcher.js';
-import { compileRedaction, redactEntryFields, type CompiledRedaction } from './internal/redact-entry.js';
+import {
+  compileRedaction,
+  redactEntryFields,
+  type CompiledRedaction,
+} from './internal/redact-entry.js';
 import {
   bufferHooks,
   correlationSettings,
@@ -104,7 +108,11 @@ function registerExitFlush(flush: () => void): void {
   }
 }
 
-const DEFAULT_SOURCE_SETTINGS: SourceSettings = { depth: 0, includeColumn: false, includeFullPath: false };
+const DEFAULT_SOURCE_SETTINGS: SourceSettings = {
+  depth: 0,
+  includeColumn: false,
+  includeFullPath: false,
+};
 
 function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger {
   const {
@@ -144,7 +152,9 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
 
   // Add default console transport if none specified
   if (transports.length === 0) {
-    activeTransports.push(consoleTransport({ colors: useColors, format: resolvedFormat, timestamp }));
+    activeTransports.push(
+      consoleTransport({ colors: useColors, format: resolvedFormat, timestamp })
+    );
   } else {
     for (const transport of transports) {
       if (!transport.supports || transport.supports(env)) {
@@ -471,7 +481,8 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
       const correlationId = id ?? (settings ? generateCorrelationIdWith(settings) : generateUuid());
       const childLogger = createLoggerInternal(childOptions({}), sink);
       // Set correlation ID on child's context
-      (childLogger as unknown as { _getContext: () => LogContext })._getContext().correlationId = correlationId;
+      (childLogger as unknown as { _getContext: () => LogContext })._getContext().correlationId =
+        correlationId;
       return childLogger;
     },
 
@@ -492,7 +503,13 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
       const duration = performance.now() - start;
       ctx.timers.delete(label);
 
-      log(LOG_LEVELS.debug, 'debug', { label, duration }, `${label}: ${duration.toFixed(2)}ms`, timeEnd);
+      log(
+        LOG_LEVELS.debug,
+        'debug',
+        { label, duration },
+        `${label}: ${duration.toFixed(2)}ms`,
+        timeEnd
+      );
     },
 
     timeAsync: async function timeAsync<T>(label: string, fn: () => Promise<T>): Promise<T> {
@@ -501,7 +518,13 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
         return await fn();
       } finally {
         const duration = performance.now() - start;
-        log(LOG_LEVELS.debug, 'debug', { label, duration }, `${label}: ${duration.toFixed(2)}ms`, timeAsync);
+        log(
+          LOG_LEVELS.debug,
+          'debug',
+          { label, duration },
+          `${label}: ${duration.toFixed(2)}ms`,
+          timeAsync
+        );
       }
     },
 
@@ -509,7 +532,13 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
       const start = performance.now();
       const stop = (): void => {
         const duration = performance.now() - start;
-        log(LOG_LEVELS.debug, 'debug', { label, duration }, `${label}: ${duration.toFixed(2)}ms`, stop);
+        log(
+          LOG_LEVELS.debug,
+          'debug',
+          { label, duration },
+          `${label}: ${duration.toFixed(2)}ms`,
+          stop
+        );
       };
       return stop;
     },
@@ -665,7 +694,11 @@ function serializeError(error: Error, seen: Set<Error>): NonNullable<LogEntry['e
     const cause = readField(source, 'cause');
     if (cause !== undefined) {
       result.cause =
-        cause instanceof Error ? (seen.has(cause) ? '[Circular]' : serializeError(cause, seen)) : cause;
+        cause instanceof Error
+          ? seen.has(cause)
+            ? '[Circular]'
+            : serializeError(cause, seen)
+          : cause;
     }
   }
 

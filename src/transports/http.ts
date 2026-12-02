@@ -26,14 +26,7 @@ import { TransportError } from '../errors.js';
  * ```
  */
 export function httpTransport(options: HttpTransportOptions): Transport {
-  const {
-    url,
-    method = 'POST',
-    headers = {},
-    batch = 100,
-    interval = 5000,
-    retry = 3,
-  } = options;
+  const { url, method = 'POST', headers = {}, batch = 100, interval = 5000, retry = 3 } = options;
 
   if (!url) {
     throw new TransportError('URL is required', 'http');

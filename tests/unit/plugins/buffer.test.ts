@@ -1,5 +1,13 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { bufferPlugin, bufferEntry, flushBuffer, flushBufferSync, getBufferSize, clearBuffer, stopFlushInterval } from '../../../src/plugins/optional/buffer.js';
+import {
+  bufferPlugin,
+  bufferEntry,
+  flushBuffer,
+  flushBufferSync,
+  getBufferSize,
+  clearBuffer,
+  stopFlushInterval,
+} from '../../../src/plugins/optional/buffer.js';
 import type { LogContext, LogEntry, Transport } from '../../../src/types.js';
 import { createEmitter } from '@oxog/emitter';
 
@@ -23,7 +31,9 @@ describe('bufferPlugin', () => {
       destroy: async () => {},
     };
 
-    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
+    expect(() =>
+      plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])
+    ).not.toThrow();
   });
 
   it('should accept size option', () => {
@@ -288,7 +298,12 @@ describe('flushBufferSync async transports', () => {
     } as unknown as LogContext;
   };
 
-  const entry = (msg: string): LogEntry => ({ level: 30, levelName: 'info', time: Date.now(), msg });
+  const entry = (msg: string): LogEntry => ({
+    level: 30,
+    levelName: 'info',
+    time: Date.now(),
+    msg,
+  });
 
   it('should not leak an unhandled rejection when an async transport fails', async () => {
     const unhandled: unknown[] = [];

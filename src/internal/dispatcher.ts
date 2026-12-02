@@ -52,7 +52,8 @@ export function createDispatcher(getTransports: () => readonly Transport[]): Dis
     onError: WriteErrorHandler
   ): Promise<void> | undefined {
     try {
-      const result = sync && transport.writeSync ? transport.writeSync(entry) : transport.write(entry);
+      const result =
+        sync && transport.writeSync ? transport.writeSync(entry) : transport.write(entry);
       if (result && typeof (result as PromiseLike<void>).then === 'function') {
         return Promise.resolve(result).then(noop, (err: unknown) => {
           onError(transport.name, err, entry);

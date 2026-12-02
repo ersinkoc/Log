@@ -40,7 +40,9 @@ describe('correlationPlugin', () => {
 
   it('should install without error', () => {
     const { plugin, mockKernel } = installPlugin();
-    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
+    expect(() =>
+      plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])
+    ).not.toThrow();
   });
 
   it('should support custom prefix', () => {

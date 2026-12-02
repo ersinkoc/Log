@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
 import { redactPlugin, redactEntry } from '../../../src/plugins/optional/redact.js';
-import { redactFields, isSensitive, createRedactor, autoRedact } from '../../../src/utils/redact.js';
+import {
+  redactFields,
+  isSensitive,
+  createRedactor,
+  autoRedact,
+} from '../../../src/utils/redact.js';
 import type { LogContext, LogEntry } from '../../../src/types.js';
 
 describe('redactPlugin', () => {
@@ -23,7 +28,9 @@ describe('redactPlugin', () => {
       destroy: async () => {},
     };
 
-    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
+    expect(() =>
+      plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])
+    ).not.toThrow();
   });
 
   it('should accept paths option', () => {

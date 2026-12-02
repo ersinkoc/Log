@@ -16,7 +16,9 @@ const OXOG = /^@oxog\//;
 // package names to the copies with `paths` lets rollup-plugin-dts inline them,
 // chunks included. `.oxog-dts/` is generated here and ignored by git.
 const DTS_COPY = '.oxog-dts';
-const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as { devDependencies: Record<string, string> };
+const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
+  devDependencies: Record<string, string>;
+};
 const oxogPackages = Object.keys(manifest.devDependencies).filter((name) => OXOG.test(name));
 rmSync(DTS_COPY, { recursive: true, force: true });
 const paths: Record<string, string[]> = {};
@@ -38,7 +40,7 @@ export default defineConfig({
   entry: {
     index: 'src/index.ts',
     'plugins/index': 'src/plugins/index.ts',
-    'transports/index': 'src/transports/index.ts'
+    'transports/index': 'src/transports/index.ts',
   },
   format: ['esm', 'cjs'],
   dts: { resolve: [OXOG], compilerOptions: { paths } },
@@ -46,5 +48,5 @@ export default defineConfig({
   // Share one copy of plugin state and error classes across entry points.
   splitting: true,
   sourcemap: true,
-  clean: true
+  clean: true,
 });

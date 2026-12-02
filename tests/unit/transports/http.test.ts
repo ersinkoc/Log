@@ -33,16 +33,18 @@ describe('httpTransport', () => {
   });
 
   it('should accept headers option', () => {
-    expect(() => httpTransport({
-      url: 'http://example.com/log',
-      headers: { 'Authorization': 'Bearer token' }
-    })).not.toThrow();
+    expect(() =>
+      httpTransport({
+        url: 'http://example.com/log',
+        headers: { Authorization: 'Bearer token' },
+      })
+    ).not.toThrow();
   });
 
   it('should write entries', async () => {
     const transport = httpTransport({
       url: 'http://example.com/log',
-      batch: 1
+      batch: 1,
     });
 
     const entry: LogEntry = {
@@ -59,7 +61,7 @@ describe('httpTransport', () => {
   it('should buffer entries when batch > 1', async () => {
     const transport = httpTransport({
       url: 'http://example.com/log',
-      batch: 5
+      batch: 5,
     });
 
     const entry: LogEntry = {
@@ -77,7 +79,7 @@ describe('httpTransport', () => {
   it('should flush pending entries', async () => {
     const transport = httpTransport({
       url: 'http://example.com/log',
-      batch: 100
+      batch: 100,
     });
 
     const entry: LogEntry = {
@@ -162,7 +164,12 @@ describe('httpTransport', () => {
         return { ok: false, status: 503, statusText: 'Service Unavailable' } as Response;
       });
 
-      const transport = httpTransport({ url: 'http://example.com/log', batch: 1, interval: 0, retry: 1 });
+      const transport = httpTransport({
+        url: 'http://example.com/log',
+        batch: 1,
+        interval: 0,
+        retry: 1,
+      });
 
       await expect(transport.write(makeEntry('will fail'))).rejects.toThrow(/503/);
       expect(calls).toBe(2);
@@ -184,7 +191,12 @@ describe('httpTransport', () => {
       });
 
       const transport = httpTransport({ url: 'http://example.com/log', batch: 1, interval: 0 });
-      const entry = (msg: string): LogEntry => ({ level: 30, levelName: 'info', time: Date.now(), msg });
+      const entry = (msg: string): LogEntry => ({
+        level: 30,
+        levelName: 'info',
+        time: Date.now(),
+        msg,
+      });
 
       const pending = transport.write(entry('in-flight'));
       await new Promise((resolve) => setTimeout(resolve, 10));
@@ -210,7 +222,12 @@ describe('httpTransport', () => {
     it('should return even when the endpoint keeps failing', async () => {
       global.fetch = vi.fn().mockResolvedValue({ ok: false, status: 503, statusText: 'Nope' });
 
-      const transport = httpTransport({ url: 'http://example.com/log', batch: 10, interval: 0, retry: 0 });
+      const transport = httpTransport({
+        url: 'http://example.com/log',
+        batch: 10,
+        interval: 0,
+        retry: 0,
+      });
       const entry: LogEntry = { level: 30, levelName: 'info', time: Date.now(), msg: 'doomed' };
       await Promise.resolve(transport.write(entry)).catch(() => undefined);
 
@@ -219,7 +236,9 @@ describe('httpTransport', () => {
       await expect(
         Promise.race([
           transport.close?.(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('close() never returned')), 4000)),
+          new Promise((_, reject) =>
+            setTimeout(() => reject(new Error('close() never returned')), 4000)
+          ),
         ])
       ).resolves.not.toThrow();
     }, 10000);

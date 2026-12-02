@@ -599,10 +599,7 @@ export interface Logger {
    * // Later: unsub();
    * ```
    */
-  on<K extends keyof LogEvents>(
-    event: K,
-    handler: (payload: LogEvents[K]) => void
-  ): Unsubscribe;
+  on<K extends keyof LogEvents>(event: K, handler: (payload: LogEvents[K]) => void): Unsubscribe;
 
   // ─────────────────────────────────────────────────────────────────────────
   // Plugin Management

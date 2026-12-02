@@ -60,7 +60,11 @@ export function streamTransport(options: StreamTransportOptions): Transport {
 
       if (streamError && state.destroyed) {
         return Promise.reject(
-          new TransportError(`Failed to write to stream: ${streamError.message}`, 'stream', streamError)
+          new TransportError(
+            `Failed to write to stream: ${streamError.message}`,
+            'stream',
+            streamError
+          )
         );
       }
 
@@ -97,7 +101,11 @@ export function streamTransport(options: StreamTransportOptions): Transport {
       // 'finish' again; waiting for it would hang close() forever.
       if (state.destroyed || state.writableFinished) {
         if (streamError) {
-          throw new TransportError(`Failed to close stream: ${streamError.message}`, 'stream', streamError);
+          throw new TransportError(
+            `Failed to close stream: ${streamError.message}`,
+            'stream',
+            streamError
+          );
         }
         return;
       }

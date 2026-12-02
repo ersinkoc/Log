@@ -51,7 +51,9 @@ export function browserPlugin(options: BrowserPluginOptions = {}): Plugin<LogCon
 /**
  * Get the console method for a log level.
  */
-export function getConsoleMethod(levelName: LogLevelName): 'log' | 'debug' | 'info' | 'warn' | 'error' {
+export function getConsoleMethod(
+  levelName: LogLevelName
+): 'log' | 'debug' | 'info' | 'warn' | 'error' {
   switch (levelName) {
     case 'trace':
     case 'debug':

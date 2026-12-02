@@ -1,6 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { sourcePlugin, addSourceLocation } from '../../../src/plugins/optional/source.js';
-import { getSourceLocation, extractFileName, getCallerLocation, formatLocation, isInternalFrame } from '../../../src/utils/source.js';
+import {
+  getSourceLocation,
+  extractFileName,
+  getCallerLocation,
+  formatLocation,
+  isInternalFrame,
+} from '../../../src/utils/source.js';
 import type { LogContext, LogEntry } from '../../../src/types.js';
 
 describe('sourcePlugin', () => {
@@ -23,7 +29,9 @@ describe('sourcePlugin', () => {
       destroy: async () => {},
     };
 
-    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
+    expect(() =>
+      plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])
+    ).not.toThrow();
   });
 
   it('should accept depth option', () => {
@@ -365,8 +373,7 @@ describe('source plugin call-site resolution (F19)', () => {
     expect(entry.file).toBe(SELF);
     expect(typeof entry.line).toBe('number');
   });
-
-  });
+});
 
 // F19: isInternalFrame() treated a bare pattern like "node_modules" as a file
 // name, so it compared it against "index.js" and never matched - library frames
@@ -380,7 +387,11 @@ describe('isInternalFrame bare-path patterns (F19)', () => {
 
   it('flags a scoped package path', () => {
     expect(
-      isInternalFrame({ file: 'logger.js', path: '/app/node_modules/@oxog/log/dist/logger.js', line: 1 })
+      isInternalFrame({
+        file: 'logger.js',
+        path: '/app/node_modules/@oxog/log/dist/logger.js',
+        line: 1,
+      })
     ).toBe(true);
   });
 
@@ -392,5 +403,3 @@ describe('isInternalFrame bare-path patterns (F19)', () => {
     expect(isInternalFrame({ file: '<anonymous>', line: 1 })).toBe(true);
   });
 });
-
-

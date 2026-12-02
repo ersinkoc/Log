@@ -12,7 +12,7 @@ describe('Logger', () => {
     logger = createLogger({
       name: 'test',
       level: 'trace',
-      transports: [mock]
+      transports: [mock],
     });
   });
 
@@ -142,7 +142,7 @@ describe('Logger', () => {
       mock.clear();
       const parent = createLogger({
         context: { env: 'test' },
-        transports: [mock]
+        transports: [mock],
       });
       const child = parent.child({ component: 'auth' });
       child.info('test');
@@ -223,7 +223,7 @@ describe('Logger', () => {
       const plugin = {
         name: 'test',
         version: '1.0.0',
-        install: vi.fn()
+        install: vi.fn(),
       };
       logger.use(plugin);
       expect(logger.hasPlugin('test')).toBe(true);
@@ -239,7 +239,7 @@ describe('Logger', () => {
       const plugin = {
         name: 'test-remove',
         version: '1.0.0',
-        install: vi.fn()
+        install: vi.fn(),
       };
       logger.use(plugin);
       expect(logger.unregister('test-remove')).toBe(true);
@@ -400,7 +400,7 @@ describe('Logger', () => {
       const log = createLogger({
         transports: [mock],
         level: 'trace',
-        context: { msg: 'from binding', levelName: 'fatal' }
+        context: { msg: 'from binding', levelName: 'fatal' },
       });
       log.info('real');
 

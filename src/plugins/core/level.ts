@@ -100,7 +100,7 @@ export function parseLevel(level: LogLevelName | number): number {
   if (typeof level === 'number') {
     return level;
   }
-  return lookupLevel(level) ?? (LOG_LEVELS.info);
+  return lookupLevel(level) ?? LOG_LEVELS.info;
 }
 
 export default levelPlugin;

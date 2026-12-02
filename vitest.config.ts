@@ -7,8 +7,7 @@ export default defineConfig({
     globals: true,
     environment: 'node',
     root: './',
-    alias: {
-    },
+    alias: {},
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

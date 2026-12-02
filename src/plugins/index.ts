@@ -7,42 +7,16 @@
  */
 
 // Core plugins (automatically loaded by createLogger)
-export {
-  levelPlugin,
-  isLevelEnabled,
-  getLevelName,
-  setLevel,
-  parseLevel,
-} from './core/level.js';
+export { levelPlugin, isLevelEnabled, getLevelName, setLevel, parseLevel } from './core/level.js';
 
-export {
-  formatPlugin,
-  detectFormat,
-  formatEntry,
-  getEffectiveFormat,
-} from './core/format.js';
+export { formatPlugin, detectFormat, formatEntry, getEffectiveFormat } from './core/format.js';
 
-export {
-  timestampPlugin,
-  now,
-  nowIso,
-  toIso,
-  fromIso,
-  addTimestamp,
-} from './core/timestamp.js';
+export { timestampPlugin, now, nowIso, toIso, fromIso, addTimestamp } from './core/timestamp.js';
 
 // Optional plugins
-export {
-  redactPlugin,
-  redactEntry,
-  type RedactPluginOptions,
-} from './optional/redact.js';
+export { redactPlugin, redactEntry, type RedactPluginOptions } from './optional/redact.js';
 
-export {
-  sourcePlugin,
-  addSourceLocation,
-  type SourcePluginOptions,
-} from './optional/source.js';
+export { sourcePlugin, addSourceLocation, type SourcePluginOptions } from './optional/source.js';
 
 export {
   correlationPlugin,

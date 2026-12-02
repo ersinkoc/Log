@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { timestampPlugin, addTimestamp, formatTimestamp, now, nowIso, toIso, fromIso } from '../../../src/plugins/core/timestamp.js';
+import {
+  timestampPlugin,
+  addTimestamp,
+  formatTimestamp,
+  now,
+  nowIso,
+  toIso,
+  fromIso,
+} from '../../../src/plugins/core/timestamp.js';
 import type { LogContext, LogEntry } from '../../../src/types.js';
 
 describe('timestampPlugin', () => {

@@ -1,5 +1,13 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { timingPlugin, startTimer, endTimer, hasTimer, getActiveTimers, clearTimers, createTimer } from '../../../src/plugins/optional/timing.js';
+import {
+  timingPlugin,
+  startTimer,
+  endTimer,
+  hasTimer,
+  getActiveTimers,
+  clearTimers,
+  createTimer,
+} from '../../../src/plugins/optional/timing.js';
 import type { LogContext } from '../../../src/types.js';
 
 describe('timingPlugin', () => {
@@ -24,7 +32,9 @@ describe('timingPlugin', () => {
       destroy: async () => {},
     };
 
-    expect(() => plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])).not.toThrow();
+    expect(() =>
+      plugin.install(mockKernel as unknown as Parameters<typeof plugin.install>[0])
+    ).not.toThrow();
   });
 
   it('should initialize timers map if not set', () => {

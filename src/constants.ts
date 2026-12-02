@@ -241,21 +241,17 @@ export function parseRotation(rotation: string): number {
  * Check if running in Node.js.
  */
 export const IS_NODE =
-  typeof process !== 'undefined' &&
-  process.versions != null &&
-  process.versions.node != null;
+  typeof process !== 'undefined' && process.versions != null && process.versions.node != null;
 
 /**
  * Check if running in browser.
  */
-export const IS_BROWSER =
-  typeof window !== 'undefined' && typeof window.document !== 'undefined';
+export const IS_BROWSER = typeof window !== 'undefined' && typeof window.document !== 'undefined';
 
 /**
  * Check if running in development mode.
  */
-export const IS_DEV =
-  IS_NODE && process.env['NODE_ENV'] !== 'production';
+export const IS_DEV = IS_NODE && process.env['NODE_ENV'] !== 'production';
 
 /**
  * Check if stdout is a TTY (terminal).

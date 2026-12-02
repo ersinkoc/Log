@@ -20,7 +20,7 @@ describe('redact', () => {
     it('should redact nested fields with dot notation', () => {
       const obj = {
         user: { password: 'secret', name: 'john' },
-        data: { apiKey: 'abc123' }
+        data: { apiKey: 'abc123' },
       };
       const result = redactFields(obj, ['user.password', 'data.apiKey']);
       expect(result.user.password).toBe('[REDACTED]');
@@ -30,7 +30,9 @@ describe('redact', () => {
 
     it('should handle null and undefined', () => {
       expect(redactFields(null as unknown as Record<string, unknown>, ['password'])).toBe(null);
-      expect(redactFields(undefined as unknown as Record<string, unknown>, ['password'])).toBe(undefined);
+      expect(redactFields(undefined as unknown as Record<string, unknown>, ['password'])).toBe(
+        undefined
+      );
     });
 
     it('should handle empty field list', () => {
@@ -41,7 +43,7 @@ describe('redact', () => {
 
     it('should handle deeply nested structures', () => {
       const obj = {
-        a: { b: { c: { password: 'secret' } } }
+        a: { b: { c: { password: 'secret' } } },
       };
       const result = redactFields(obj, ['a.b.c.password']);
       expect(result.a.b.c.password).toBe('[REDACTED]');
@@ -49,7 +51,7 @@ describe('redact', () => {
 
     it('should handle wildcard at terminal position', () => {
       const obj = {
-        users: { john: 'password1', jane: 'password2' }
+        users: { john: 'password1', jane: 'password2' },
       };
       const result = redactFields(obj, ['users.*']);
       expect(result.users.john).toBe('[REDACTED]');
@@ -60,8 +62,8 @@ describe('redact', () => {
       const obj = {
         data: {
           a: { secret: 'val1' },
-          b: { secret: 'val2' }
-        }
+          b: { secret: 'val2' },
+        },
       };
       const result = redactFields(obj, ['data.*.secret']);
       expect(result.data.a.secret).toBe('[REDACTED]');
@@ -70,7 +72,7 @@ describe('redact', () => {
 
     it('should handle wildcard with non-object nested value', () => {
       const obj = {
-        items: { a: 'string', b: 123 }
+        items: { a: 'string', b: 123 },
       };
       const result = redactFields(obj, ['items.*.nested']);
       // Non-objects should be skipped
@@ -264,10 +266,10 @@ describe('redact', () => {
     });
 
     it('should still redact acyclic entries', () => {
-      const result = redactFields(
-        { user: { name: 'a', password: 'p' }, rows: [{ token: 't' }] },
-        ['user.password', 'rows.[*].token']
-      );
+      const result = redactFields({ user: { name: 'a', password: 'p' }, rows: [{ token: 't' }] }, [
+        'user.password',
+        'rows.[*].token',
+      ]);
       expect(result.user.password).toBe('[REDACTED]');
       expect(result.rows[0]!.token).toBe('[REDACTED]');
       expect(result.user.name).toBe('a');
@@ -276,7 +278,9 @@ describe('redact', () => {
 
   describe('stringifyWithRedaction', () => {
     it('should redact flat fields', () => {
-      expect(JSON.parse(stringifyWithRedaction({ password: 'p', user: 'a' }, ['password']))).toEqual({
+      expect(
+        JSON.parse(stringifyWithRedaction({ password: 'p', user: 'a' }, ['password']))
+      ).toEqual({
         password: '[REDACTED]',
         user: 'a',
       });
@@ -284,10 +288,9 @@ describe('redact', () => {
 
     it('should redact dotted paths', () => {
       const result = JSON.parse(
-        stringifyWithRedaction(
-          { headers: { authorization: 'Bearer x', 'x-trace': 'ok' } },
-          ['headers.authorization']
-        )
+        stringifyWithRedaction({ headers: { authorization: 'Bearer x', 'x-trace': 'ok' } }, [
+          'headers.authorization',
+        ])
       );
       expect(result.headers.authorization).toBe('[REDACTED]');
       expect(result.headers['x-trace']).toBe('ok');
@@ -295,10 +298,9 @@ describe('redact', () => {
 
     it('should redact wildcard paths, including array entries', () => {
       const result = JSON.parse(
-        stringifyWithRedaction(
-          { items: [{ token: 'a' }, { token: 'b' }], other: { token: 'c' } },
-          ['items.*.token']
-        )
+        stringifyWithRedaction({ items: [{ token: 'a' }, { token: 'b' }], other: { token: 'c' } }, [
+          'items.*.token',
+        ])
       );
       expect(result.items[0].token).toBe('[REDACTED]');
       expect(result.items[1].token).toBe('[REDACTED]');
@@ -329,7 +331,9 @@ describe('redact', () => {
 
     it('should preserve a shared reference', () => {
       const user = { id: 1, name: 'alice' };
-      const result = JSON.parse(stringifyWithRedaction({ owner: user, viewer: user }, ['password']));
+      const result = JSON.parse(
+        stringifyWithRedaction({ owner: user, viewer: user }, ['password'])
+      );
       expect(result.viewer.name).toBe('alice');
     });
   });
@@ -354,7 +358,10 @@ describe('redact', () => {
 
     it('should redact exact names at any depth', () => {
       const result = JSON.parse(
-        JSON.stringify({ deep: { password: 'p' }, password: 'p' }, createRedactingReplacer(['password']))
+        JSON.stringify(
+          { deep: { password: 'p' }, password: 'p' },
+          createRedactingReplacer(['password'])
+        )
       );
       expect(result.deep.password).toBe('[REDACTED]');
       expect(result.password).toBe('[REDACTED]');
@@ -362,7 +369,10 @@ describe('redact', () => {
 
     it('should redact dotted paths', () => {
       const result = JSON.parse(
-        JSON.stringify({ headers: { authorization: 'a' } }, createRedactingReplacer(['headers.authorization']))
+        JSON.stringify(
+          { headers: { authorization: 'a' } },
+          createRedactingReplacer(['headers.authorization'])
+        )
       );
       expect(result.headers.authorization).toBe('[REDACTED]');
     });

@@ -1,13 +1,19 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { localStorageTransport, readLogs, clearLogs, getStorageUsage } from '../../../src/transports/localStorage.js';
+import {
+  localStorageTransport,
+  readLogs,
+  clearLogs,
+  getStorageUsage,
+} from '../../../src/transports/localStorage.js';
 import type { LogEntry } from '../../../src/types.js';
 
 // Note: localStorageTransport throws EnvironmentError in Node.js because it requires browser
 
 describe('localStorageTransport', () => {
   it('should throw in Node environment', () => {
-    expect(() => localStorageTransport({ key: 'test-logs' }))
-      .toThrow('LocalStorage transport is only available in browser');
+    expect(() => localStorageTransport({ key: 'test-logs' })).toThrow(
+      'LocalStorage transport is only available in browser'
+    );
   });
 });
 

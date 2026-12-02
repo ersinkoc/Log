@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { getSourceLocation, extractFileName, getCallerLocation, formatLocation, type SourceLocation } from '../../../src/utils/source.js';
+import {
+  getSourceLocation,
+  extractFileName,
+  getCallerLocation,
+  formatLocation,
+  type SourceLocation,
+} from '../../../src/utils/source.js';
 
 describe('source', () => {
   describe('getSourceLocation', () => {

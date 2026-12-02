@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { levelPlugin, isLevelEnabled, getLevelName, setLevel, parseLevel } from '../../../src/plugins/core/level.js';
+import {
+  levelPlugin,
+  isLevelEnabled,
+  getLevelName,
+  setLevel,
+  parseLevel,
+} from '../../../src/plugins/core/level.js';
 import type { LogContext, LogLevelName } from '../../../src/types.js';
 import { LOG_LEVELS } from '../../../src/constants.js';
 

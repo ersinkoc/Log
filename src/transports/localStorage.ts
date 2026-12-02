@@ -32,20 +32,14 @@ export function localStorageTransport(options: LocalStorageTransportOptions): Tr
     throw new EnvironmentError('LocalStorage transport is only available in browser', 'browser');
   }
 
-  const {
-    key,
-    maxSize = '1MB',
-    levels,
-  } = options;
+  const { key, maxSize = '1MB', levels } = options;
 
   if (!key) {
     throw new TransportError('Key is required', 'localStorage');
   }
 
   const maxBytes = parseSize(maxSize);
-  const allowedLevels = levels
-    ? new Set(levels.map((l) => LOG_LEVELS[l]))
-    : null;
+  const allowedLevels = levels ? new Set(levels.map((l) => LOG_LEVELS[l])) : null;
 
   // Get storage
   function getStorage(): Storage {

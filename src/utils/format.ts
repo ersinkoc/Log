@@ -275,7 +275,16 @@ export function formatErrorBlock(err: LogEntry['err']): string | undefined {
 function getExtraFields(entry: LogEntry): Record<string, unknown> {
   // Fields rendered elsewhere on the line. Everything else (including
   // correlationId, duration and name) is shown as extra data.
-  const standardFields = new Set(['level', 'levelName', 'time', 'msg', 'file', 'line', 'column', 'err']);
+  const standardFields = new Set([
+    'level',
+    'levelName',
+    'time',
+    'msg',
+    'file',
+    'line',
+    'column',
+    'err',
+  ]);
 
   const extra: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(entry)) {

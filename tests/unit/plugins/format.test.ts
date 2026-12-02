@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { formatPlugin, detectFormat, formatEntry, getEffectiveFormat } from '../../../src/plugins/core/format.js';
+import {
+  formatPlugin,
+  detectFormat,
+  formatEntry,
+  getEffectiveFormat,
+} from '../../../src/plugins/core/format.js';
 import type { LogContext, LogEntry } from '../../../src/types.js';
 
 describe('formatPlugin', () => {

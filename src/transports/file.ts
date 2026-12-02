@@ -49,9 +49,8 @@ function loadNodeModulesSync(): {
   }
 
   // ESM on Node >= 22 exposes built-ins synchronously.
-  const getBuiltinModule = (
-    process as unknown as { getBuiltinModule?: (id: string) => unknown }
-  ).getBuiltinModule;
+  const getBuiltinModule = (process as unknown as { getBuiltinModule?: (id: string) => unknown })
+    .getBuiltinModule;
   if (typeof getBuiltinModule === 'function') {
     return {
       fs: getBuiltinModule('fs') as typeof FsModule,
@@ -99,13 +98,7 @@ export function fileTransport(options: FileTransportOptions): Transport {
     throw new EnvironmentError('File transport is only available in Node.js', 'node');
   }
 
-  const {
-    path: filePath,
-    rotate,
-    maxSize,
-    maxFiles = 5,
-    compress = false,
-  } = options;
+  const { path: filePath, rotate, maxSize, maxFiles = 5, compress = false } = options;
 
   // Parse size and rotation settings
   const maxSizeBytes = maxSize ? parseSize(maxSize) : undefined;
@@ -333,7 +326,9 @@ export function fileTransport(options: FileTransportOptions): Transport {
         // Fall back to stderr rather than losing the entry, but make the loss
         // visible. Lines still pending are written later, so the order in the
         // file is best effort in this case.
-        process.stderr.write(`[file] sync write unavailable, entry sent to stderr: ${formatJson(entry)}\n`);
+        process.stderr.write(
+          `[file] sync write unavailable, entry sent to stderr: ${formatJson(entry)}\n`
+        );
         return;
       }
 

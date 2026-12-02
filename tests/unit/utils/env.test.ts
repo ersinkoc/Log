@@ -1,5 +1,13 @@
 import { describe, it, expect } from 'vitest';
-import { isNode, isBrowser, isDev, isTTY, shouldUseColors, getEnvironment, getCwd } from '../../../src/utils/env.js';
+import {
+  isNode,
+  isBrowser,
+  isDev,
+  isTTY,
+  shouldUseColors,
+  getEnvironment,
+  getCwd,
+} from '../../../src/utils/env.js';
 
 describe('env', () => {
   describe('isNode', () => {

@@ -112,7 +112,9 @@ describe('format and colors (1.1.1)', () => {
 
   it('shouldUseColors follows FORCE_COLOR, NO_COLOR, TERM=dumb and the TTY', () => {
     withEnv({ FORCE_COLOR: '0', NO_COLOR: undefined }, () => expect(shouldUseColors()).toBe(false));
-    withEnv({ FORCE_COLOR: 'false', NO_COLOR: undefined }, () => expect(shouldUseColors()).toBe(false));
+    withEnv({ FORCE_COLOR: 'false', NO_COLOR: undefined }, () =>
+      expect(shouldUseColors()).toBe(false)
+    );
     withEnv({ FORCE_COLOR: '', NO_COLOR: '1' }, () => expect(shouldUseColors()).toBe(true));
     withEnv({ FORCE_COLOR: undefined, NO_COLOR: '' }, () => expect(shouldUseColors()).toBe(false));
     withEnv({ FORCE_COLOR: undefined, NO_COLOR: undefined, TERM: 'dumb' }, () =>
@@ -205,7 +207,10 @@ describe('redaction (1.1.1)', () => {
       codes: ['a', 'b'],
       nested: [['x'], ['y']],
     });
-    expect(mem.entries[0]).toMatchObject({ codes: ['[REDACTED]', '[REDACTED]'], nested: ['[REDACTED]', ['y']] });
+    expect(mem.entries[0]).toMatchObject({
+      codes: ['[REDACTED]', '[REDACTED]'],
+      nested: ['[REDACTED]', ['y']],
+    });
   });
 
   it('matches keys case-insensitively', () => {
@@ -214,7 +219,10 @@ describe('redaction (1.1.1)', () => {
       Authorization: 'Bearer x',
       user: { TOKEN: 't' },
     });
-    expect(mem.entries[0]).toMatchObject({ Authorization: '[REDACTED]', user: { TOKEN: '[REDACTED]' } });
+    expect(mem.entries[0]).toMatchObject({
+      Authorization: '[REDACTED]',
+      user: { TOKEN: '[REDACTED]' },
+    });
   });
 
   it('does not modify the caller objects', () => {
@@ -261,7 +269,10 @@ describe('redaction (1.1.1)', () => {
     const error = Object.assign(new Error('boom'), { password: 'e' });
     createLogger({ transports: [mem], redact: ['password'] }).info({
       error,
-      map: new Map<string, unknown>([['password', 'm'], ['ok', 1]]),
+      map: new Map<string, unknown>([
+        ['password', 'm'],
+        ['ok', 1],
+      ]),
       set: new Set([{ password: 's' }]),
       untouchedMap: new Map([['ok', 1]]),
       untouchedSet: new Set([1]),
@@ -271,23 +282,34 @@ describe('redaction (1.1.1)', () => {
     expect(entry.error).toMatchObject({ name: 'Error', message: 'boom', password: '[REDACTED]' });
     expect((entry.map as Map<string, unknown>).get('password')).toBe('[REDACTED]');
     expect((entry.map as Map<string, unknown>).get('ok')).toBe(1);
-    expect([...(entry.set as Set<Record<string, unknown>>)][0]!).toEqual({ password: '[REDACTED]' });
+    expect([...(entry.set as Set<Record<string, unknown>>)][0]!).toEqual({
+      password: '[REDACTED]',
+    });
     expect(error.password).toBe('e');
   });
 
   it('keeps entry metadata even when a path names it', () => {
     const mem = memory();
-    createLogger({ transports: [mem], redact: ['level', 'msg', 'time', 'levelName', 'meta.level'] }).info(
-      { meta: { level: 'x' } },
-      'hello'
-    );
-    expect(mem.entries[0]).toMatchObject({ level: 30, levelName: 'info', msg: 'hello', meta: { level: '[REDACTED]' } });
+    createLogger({
+      transports: [mem],
+      redact: ['level', 'msg', 'time', 'levelName', 'meta.level'],
+    }).info({ meta: { level: 'x' } }, 'hello');
+    expect(mem.entries[0]).toMatchObject({
+      level: 30,
+      levelName: 'info',
+      msg: 'hello',
+      meta: { level: '[REDACTED]' },
+    });
     expect(typeof mem.entries[0]!.time).toBe('number');
   });
 
   it('redacts bindings and child logger context', () => {
     const mem = memory();
-    const log = createLogger({ transports: [mem], redact: ['apiKey'], context: { apiKey: 'root' } });
+    const log = createLogger({
+      transports: [mem],
+      redact: ['apiKey'],
+      context: { apiKey: 'root' },
+    });
     log.child({ db: { apiKey: 'child' } }).info('x');
     expect(mem.entries[0]).toMatchObject({ apiKey: '[REDACTED]', db: { apiKey: '[REDACTED]' } });
   });
@@ -336,7 +358,10 @@ describe('redaction (1.1.1)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'oxog-log-redact-'));
     try {
       const file = join(dir, 'app.log');
-      const log = createLogger({ transports: [fileTransport({ path: file })], redact: ['password'] });
+      const log = createLogger({
+        transports: [fileTransport({ path: file })],
+        redact: ['password'],
+      });
       log.info({ password: 'hunter2' });
       log.error({ password: 'hunter3' }, 'sync path');
       await log.close();
@@ -353,7 +378,9 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
   it('includes name in entries when it is set, and not otherwise', () => {
     const named = memory();
     const unnamed = memory();
-    createLogger({ name: 'api', transports: [named] }).child({ module: 'db' }).info('x');
+    createLogger({ name: 'api', transports: [named] })
+      .child({ module: 'db' })
+      .info('x');
     createLogger({ transports: [unnamed] }).info('x');
     expect(named.entries[0]).toMatchObject({ name: 'api', module: 'db' });
     expect(unnamed.entries[0]).not.toHaveProperty('name');
@@ -375,7 +402,8 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
   it('source: true adds the file and line of the logging call', () => {
     const mem = memory();
     const log = createLogger({ transports: [mem], source: true, level: 'debug' });
-    const expectedLine = Number(new Error().stack!.split('\n')[1]!.match(/:(\d+):\d+\)?$/)![1]!) + 1;
+    const expectedLine =
+      Number(new Error().stack!.split('\n')[1]!.match(/:(\d+):\d+\)?$/)![1]!) + 1;
     log.info('here');
     log.time('t');
     log.timeEnd('t');
@@ -446,7 +474,9 @@ describe('name, timestamp, source, correlation (1.1.1)', () => {
     createLogger({ transports: [b], plugins: [correlationPlugin({ generator: () => 'GEN-1' })] })
       .withCorrelation()
       .info('x');
-    createLogger({ transports: [c] }).withCorrelation().info('x');
+    createLogger({ transports: [c] })
+      .withCorrelation()
+      .info('x');
     expect(a.entries[0]!.correlationId).toMatch(/^req_/);
     expect(b.entries[0]!.correlationId).toBe('GEN-1');
     expect(c.entries[0]!.correlationId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4/);
@@ -476,7 +506,10 @@ describe('buffering (1.1.1)', () => {
   it('flushes on the interval', async () => {
     vi.useFakeTimers();
     const mem = memory();
-    const log = createLogger({ transports: [mem], plugins: [bufferPlugin({ size: 100, flushInterval: 50 })] });
+    const log = createLogger({
+      transports: [mem],
+      plugins: [bufferPlugin({ size: 100, flushInterval: 50 })],
+    });
     log.info('a');
     expect(mem.entries).toHaveLength(0);
     await vi.advanceTimersByTimeAsync(60);
@@ -685,7 +718,9 @@ describe('write order (1.1.1)', () => {
 
   it('sync levels use write() on transports without writeSync', () => {
     const written: string[] = [];
-    const log = createLogger({ transports: [{ name: 't', write: (entry) => void written.push(entry.msg) }] });
+    const log = createLogger({
+      transports: [{ name: 't', write: (entry) => void written.push(entry.msg) }],
+    });
     log.error('now');
     expect(written).toEqual(['now']);
   });
@@ -730,7 +765,13 @@ describe('write order (1.1.1)', () => {
       log.fatal('e');
       await log.close();
       const lines = readFileSync(file, 'utf8').trim().split('\n');
-      expect(lines.map((line) => (JSON.parse(line) as LogEntry).msg)).toEqual(['a', 'b', 'c', 'd', 'e']);
+      expect(lines.map((line) => (JSON.parse(line) as LogEntry).msg)).toEqual([
+        'a',
+        'b',
+        'c',
+        'd',
+        'e',
+      ]);
       // flush() used to fail with "writeStream.flush is not a function"
       expect(errors).toEqual([]);
     } finally {
@@ -745,7 +786,14 @@ describe('write order (1.1.1)', () => {
       const script = join(dir, 'exit.mjs');
       // Bundle the current source so the child runs exactly this code.
       const bundle = join(dir, 'log.mjs');
-      buildSync({ entryPoints: [join(process.cwd(), 'src/index.ts')], bundle: true, platform: 'node', format: 'esm', outfile: bundle, logLevel: 'silent' });
+      buildSync({
+        entryPoints: [join(process.cwd(), 'src/index.ts')],
+        bundle: true,
+        platform: 'node',
+        format: 'esm',
+        outfile: bundle,
+        logLevel: 'silent',
+      });
       const loggerUrl = pathToFileURL(bundle).href;
       writeFileSync(
         script,

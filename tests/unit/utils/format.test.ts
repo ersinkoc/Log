@@ -1,5 +1,15 @@
 import { describe, it, expect } from 'vitest';
-import { formatJson, formatPretty, safeStringify, formatTime, formatIso, formatDuration, formatBytes, truncate, indent } from '../../../src/utils/format.js';
+import {
+  formatJson,
+  formatPretty,
+  safeStringify,
+  formatTime,
+  formatIso,
+  formatDuration,
+  formatBytes,
+  truncate,
+  indent,
+} from '../../../src/utils/format.js';
 import type { LogEntry, LogLevel } from '../../../src/types.js';
 
 describe('format', () => {
@@ -69,7 +79,10 @@ describe('format', () => {
     });
 
     it('should handle Map objects', () => {
-      const map = new Map([['key1', 'value1'], ['key2', 'value2']]);
+      const map = new Map([
+        ['key1', 'value1'],
+        ['key2', 'value2'],
+      ]);
       const entry = { ...mockEntry, data: map } as any;
       const result = formatJson(entry);
       const parsed = JSON.parse(result);

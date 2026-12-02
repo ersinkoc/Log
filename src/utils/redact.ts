@@ -346,11 +346,7 @@ function deepCloneValue<T>(obj: T, ancestors: Set<object>): T {
 /**
  * Redact a value at a specific path in an object.
  */
-function redactPath(
-  obj: Record<string, unknown>,
-  pathParts: string[],
-  placeholder: string
-): void {
+function redactPath(obj: Record<string, unknown>, pathParts: string[], placeholder: string): void {
   // Callers pass a non-empty path and an object (redactFields checks the root;
   // recursion only descends into objects).
   const [current, ...rest] = pathParts;

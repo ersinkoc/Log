@@ -315,10 +315,14 @@ describe('fileTransport', () => {
       }
 
       expect(fs.statSync(target).size).toBeLessThanOrEqual(1024);
-      const rotated = fs.readdirSync(testDir).filter((f) => f.startsWith('rotated.') && f !== 'rotated.log');
+      const rotated = fs
+        .readdirSync(testDir)
+        .filter((f) => f.startsWith('rotated.') && f !== 'rotated.log');
       expect(rotated.length).toBeGreaterThan(0);
       // maxFiles rotated files plus the active one.
-      expect(fs.readdirSync(testDir).filter((f) => f.startsWith('rotated.')).length).toBeLessThanOrEqual(4);
+      expect(
+        fs.readdirSync(testDir).filter((f) => f.startsWith('rotated.')).length
+      ).toBeLessThanOrEqual(4);
     });
 
     it('should not rotate when no maxSize is configured', () => {
@@ -334,7 +338,12 @@ describe('fileTransport', () => {
 
     it('should support sync writes with compression enabled', () => {
       const target = path.join(testDir, 'zipped.log');
-      const transport = fileTransport({ path: target, maxSize: '512B', maxFiles: 3, compress: true });
+      const transport = fileTransport({
+        path: target,
+        maxSize: '512B',
+        maxFiles: 3,
+        compress: true,
+      });
 
       for (let i = 0; i < 8; i++) {
         transport.writeSync!(syncEntry(`${i}:` + 'x'.repeat(200)));
@@ -342,7 +351,9 @@ describe('fileTransport', () => {
 
       const files = fs.readdirSync(testDir).filter((f) => f.startsWith('zipped.'));
       expect(files.length).toBeGreaterThan(0);
-      expect(files.every((f) => f === 'zipped.log' || f.endsWith('.gz') || f.endsWith('.log'))).toBe(true);
+      expect(
+        files.every((f) => f === 'zipped.log' || f.endsWith('.gz') || f.endsWith('.log'))
+      ).toBe(true);
     });
   });
 });

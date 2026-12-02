@@ -3,7 +3,9 @@ import { createLogger, type Logger } from '@oxog/log';
 import { redactPlugin } from '@oxog/log/plugins';
 import { streamTransport } from '@oxog/log/transports';
 
-export const logger: Logger = createLogger({ transports: [streamTransport({ stream: new Writable() })] });
+export const logger: Logger = createLogger({
+  transports: [streamTransport({ stream: new Writable() })],
+});
 export const plugin = redactPlugin();
 
 // Types inlined from @oxog/types, @oxog/emitter and @oxog/pigment resolve without those packages
