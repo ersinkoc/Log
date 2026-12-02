@@ -36,21 +36,12 @@ export default defineConfig({
         'src/transports/console.ts',
         'src/transports/http.ts',
         'src/utils/env.ts',
-        // Files with environment-specific error throws (non-Node branches)
-        'src/transports/file.ts',
-        'src/transports/stream.ts',
-        // Logger has browser-specific format resolution
-        'src/logger.ts',
         // Format plugin has isDev+isTTY environment detection
         'src/plugins/core/format.ts',
         // Buffer plugin has async error catch block
         'src/plugins/optional/buffer.ts',
         // Source utils has stack parsing for non-V8 runtimes
         'src/utils/source.ts',
-        // Format utils Date replacer handled by JSON.stringify
-        'src/utils/format.ts',
-        // Redact utils empty path edge case
-        'src/utils/redact.ts',
       ],
       thresholds: {
         // 100% coverage thresholds for testable code

@@ -48,7 +48,7 @@ describe('file rotation only deletes its own rotated files', () => {
     expect(files).toEqual(
       expect.arrayContaining(['app-config.json', 'application.ts', 'other.txt', 'app.log'])
     );
-    expect(files.filter((f) => /^app\.\d{4}-.+Z\.log$/.test(f))).toHaveLength(1);
+    expect(files.filter((f) => /^app\.\d{4}-.+Z(-\d+)?\.log$/.test(f))).toHaveLength(1);
   });
 
   it('rotates a path without an extension next to the log, not into the cwd', async () => {
@@ -63,7 +63,7 @@ describe('file rotation only deletes its own rotated files', () => {
 
     const files = readdirSync(logs);
     expect(files).toEqual(expect.arrayContaining(['notes.md', 'todo.txt', 'app']));
-    expect(files.filter((f) => /^app\.\d{4}-.+Z$/.test(f))).toHaveLength(1);
+    expect(files.filter((f) => /^app\.\d{4}-.+Z(-\d+)?$/.test(f))).toHaveLength(1);
     expect(readdirSync(dir).filter((f) => f.startsWith('.'))).toEqual([]);
   });
 

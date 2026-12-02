@@ -324,11 +324,7 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
 
     // Add error if present
     if (error) {
-      entry.err = {
-        name: error.name,
-        message: error.message,
-        stack: error.stack,
-      };
+      entry.err = serializeError(error, new Set());
     }
 
     // Add correlation ID if set
@@ -475,10 +471,7 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
       const correlationId = id ?? (settings ? generateCorrelationIdWith(settings) : generateUuid());
       const childLogger = createLoggerInternal(childOptions({}), sink);
       // Set correlation ID on child's context
-      const childCtx = (childLogger as unknown as { _getContext: () => LogContext })._getContext?.();
-      if (childCtx) {
-        childCtx.correlationId = correlationId;
-      }
+      (childLogger as unknown as { _getContext: () => LogContext })._getContext().correlationId = correlationId;
       return childLogger;
     },
 
@@ -621,6 +614,62 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
   } as Logger & { _getContext(): LogContext };
 
   return logger;
+}
+
+/** Read a property that may be a throwing getter. */
+function readField(source: Record<string, unknown>, key: string): unknown {
+  try {
+    return source[key];
+  } catch (err) {
+    return `[Getter threw: ${err instanceof Error ? err.message : String(err)}]`;
+  }
+}
+
+/**
+ * Plain-object form of an Error for `entry.err`: name, message and stack, the
+ * error's own enumerable fields (such as `code`), `code` even when it is not
+ * enumerable, and `cause`, serialized the same way when it is an Error. An error
+ * that appears again in its own cause chain becomes "[Circular]".
+ */
+function serializeError(error: Error, seen: Set<Error>): NonNullable<LogEntry['err']> {
+  seen.add(error);
+  const source = error as Error & Record<string, unknown>;
+  const result: Record<string, unknown> = {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  };
+
+  let keys: string[] = [];
+  try {
+    keys = Object.keys(source);
+  } catch {
+    // A proxy or exotic object without enumerable keys: keep the basics.
+  }
+  for (const key of keys) {
+    if (key === 'cause' || Object.prototype.hasOwnProperty.call(result, key)) continue;
+    // defineProperty: a "__proto__" key must stay a field, not set the prototype.
+    Object.defineProperty(result, key, {
+      value: readField(source, key),
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
+  if (!('code' in result) && 'code' in source) {
+    const code = readField(source, 'code');
+    if (code !== undefined) result.code = code;
+  }
+
+  if ('cause' in source) {
+    const cause = readField(source, 'cause');
+    if (cause !== undefined) {
+      result.cause =
+        cause instanceof Error ? (seen.has(cause) ? '[Circular]' : serializeError(cause, seen)) : cause;
+    }
+  }
+
+  return result as NonNullable<LogEntry['err']>;
 }
 
 /**

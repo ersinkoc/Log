@@ -69,6 +69,12 @@ function loadNodeModulesSync(): {
   return null;
 }
 
+/** A TransportError naming the cause, which may be any thrown value. */
+function fileError(message: string, err: unknown): TransportError {
+  const cause = err instanceof Error ? err : undefined;
+  return new TransportError(`${message}: ${cause ? cause.message : String(err)}`, 'file', cause);
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
@@ -194,7 +200,12 @@ export function fileTransport(options: FileTransportOptions): Transport {
       const ext = path!.extname(filePath);
       // slice(0, -0) would be '' for a path without an extension.
       const base = ext ? filePath.slice(0, -ext.length) : filePath;
-      const rotatedPath = `${base}.${timestamp}${ext}`;
+      // Two rotations in the same millisecond would get the same name, and the
+      // rename would overwrite the first rotated file: add a counter instead.
+      let rotatedPath = `${base}.${timestamp}${ext}`;
+      for (let n = 1; fs!.existsSync(rotatedPath) || fs!.existsSync(`${rotatedPath}.gz`); n++) {
+        rotatedPath = `${base}.${timestamp}-${n}${ext}`;
+      }
 
       fs!.renameSync(filePath, rotatedPath);
 
@@ -219,7 +230,7 @@ export function fileTransport(options: FileTransportOptions): Transport {
   }
 
   // Remove rotated files beyond maxFiles. Only names this transport produces
-  // (`<base>.<timestamp><ext>`, optionally `.gz`) are candidates, so other files
+  // (`<base>.<timestamp>[-<n>]<ext>`, optionally `.gz`) are candidates, so other files
   // in the directory that merely share the prefix are never deleted.
   function cleanupOldFiles(): void {
     const dir = path!.dirname(filePath);
@@ -227,7 +238,7 @@ export function fileTransport(options: FileTransportOptions): Transport {
     const ext = path!.extname(filePath);
     const prefix = ext ? baseName.slice(0, -ext.length) : baseName;
     const rotatedName = new RegExp(
-      `^${escapeRegExp(prefix)}\\.\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z${escapeRegExp(ext)}(?:\\.gz)?$`
+      `^${escapeRegExp(prefix)}\\.\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z(?:-\\d+)?${escapeRegExp(ext)}(?:\\.gz)?$`
     );
 
     const files = fs!
@@ -278,11 +289,7 @@ export function fileTransport(options: FileTransportOptions): Transport {
     try {
       appendLines(batch.map((item) => item.line));
     } catch (err) {
-      const error = new TransportError(
-        `Failed to write to file: ${err instanceof Error ? err.message : String(err)}`,
-        'file',
-        err instanceof Error ? err : undefined
-      );
+      const error = fileError('Failed to write to file', err);
       for (const item of batch) item.reject(error);
       return;
     }
@@ -301,11 +308,7 @@ export function fileTransport(options: FileTransportOptions): Transport {
       loadAsync().then(drainPending, (err: unknown) => {
         const batch = pending;
         pending = [];
-        const error = new TransportError(
-          `Failed to load file system modules: ${err instanceof Error ? err.message : String(err)}`,
-          'file',
-          err instanceof Error ? err : undefined
-        );
+        const error = fileError('Failed to load file system modules', err);
         for (const item of batch) item.reject(error);
       });
     });
@@ -343,11 +346,7 @@ export function fileTransport(options: FileTransportOptions): Transport {
       } catch (err) {
         // If sync write fails, write to stderr as fallback
         process.stderr.write(line);
-        throw new TransportError(
-          `Failed to write sync to file: ${err instanceof Error ? err.message : String(err)}`,
-          'file',
-          err instanceof Error ? err : undefined
-        );
+        throw fileError('Failed to write sync to file', err);
       }
     },
 

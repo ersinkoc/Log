@@ -149,12 +149,9 @@ export function createRedactingReplacer(
       return placeholder;
     }
 
-    // Build current path and check
+    // A full dotted path in `paths` needs no check of its own here: its last
+    // segment is in exactPaths too, so the key check above already matched it.
     const path = currentPath(pathStack, key);
-
-    if (exactPaths.has(path)) {
-      return placeholder;
-    }
 
     // Check wildcard paths
     for (const { prefix, suffix } of wildcardPaths) {
@@ -354,10 +351,8 @@ function redactPath(
   pathParts: string[],
   placeholder: string
 ): void {
-  if (pathParts.length === 0 || !obj || typeof obj !== 'object') {
-    return;
-  }
-
+  // Callers pass a non-empty path and an object (redactFields checks the root;
+  // recursion only descends into objects).
   const [current, ...rest] = pathParts;
   if (!current) return;
 

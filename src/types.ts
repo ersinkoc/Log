@@ -110,12 +110,17 @@ export interface LogEntry {
   /** Duration in milliseconds (for timing) */
   duration?: number;
 
-  /** Error information */
+  /**
+   * Error information: name, message, stack, the error's own enumerable fields
+   * (such as `code`) and its `cause`, serialized the same way when it is an Error.
+   */
   err?: {
     message: string;
     stack?: string;
     name: string;
     code?: string;
+    cause?: unknown;
+    [key: string]: unknown;
   };
 }
 
