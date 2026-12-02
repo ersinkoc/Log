@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-02
+
 ### Documentation
 - README: the Error Handling example did not compile under strict TypeScript (`catch (error)` gives `unknown`, which `log.error()` does not accept); it now passes `ensureError(error)`. The Performance Timing section now says that `timeEnd()` and `startTimer()` log at debug level, so the default `info` level hides them.
 
