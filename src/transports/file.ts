@@ -69,6 +69,10 @@ function loadNodeModulesSync(): {
   return null;
 }
 
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * Create a file transport.
  *
@@ -188,7 +192,8 @@ export function fileTransport(options: FileTransportOptions): Transport {
     if (fs!.existsSync(filePath)) {
       const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
       const ext = path!.extname(filePath);
-      const base = filePath.slice(0, -ext.length);
+      // slice(0, -0) would be '' for a path without an extension.
+      const base = ext ? filePath.slice(0, -ext.length) : filePath;
       const rotatedPath = `${base}.${timestamp}${ext}`;
 
       fs!.renameSync(filePath, rotatedPath);
@@ -213,16 +218,21 @@ export function fileTransport(options: FileTransportOptions): Transport {
     lastRotation = Date.now();
   }
 
-  // Remove rotated files beyond maxFiles
+  // Remove rotated files beyond maxFiles. Only names this transport produces
+  // (`<base>.<timestamp><ext>`, optionally `.gz`) are candidates, so other files
+  // in the directory that merely share the prefix are never deleted.
   function cleanupOldFiles(): void {
     const dir = path!.dirname(filePath);
     const baseName = path!.basename(filePath);
     const ext = path!.extname(filePath);
-    const prefix = baseName.slice(0, -ext.length);
+    const prefix = ext ? baseName.slice(0, -ext.length) : baseName;
+    const rotatedName = new RegExp(
+      `^${escapeRegExp(prefix)}\\.\\d{4}-\\d{2}-\\d{2}T\\d{2}-\\d{2}-\\d{2}-\\d{3}Z${escapeRegExp(ext)}(?:\\.gz)?$`
+    );
 
     const files = fs!
       .readdirSync(dir)
-      .filter((f) => f.startsWith(prefix) && f !== baseName)
+      .filter((f) => rotatedName.test(f))
       .map((f) => ({
         name: f,
         path: path!.join(dir, f),

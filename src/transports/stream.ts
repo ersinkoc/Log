@@ -38,12 +38,30 @@ export function streamTransport(options: StreamTransportOptions): Transport {
 
   let closed = false;
 
+  // An 'error' event without a listener is thrown as an uncaught exception and
+  // takes the process down. Failures are reported through the rejected write
+  // (and so the logger's 'error' event) instead; the error is kept so later
+  // writes and close() can name it.
+  let streamError: Error | undefined;
+  const state = stream as { destroyed?: boolean; writableFinished?: boolean };
+  if (typeof stream.on === 'function') {
+    stream.on('error', (err: Error) => {
+      streamError ??= err;
+    });
+  }
+
   return {
     name: 'stream',
 
     write(entry: LogEntry): Promise<void> {
       if (closed) {
         return Promise.reject(new TransportError('Stream is closed', 'stream'));
+      }
+
+      if (streamError && state.destroyed) {
+        return Promise.reject(
+          new TransportError(`Failed to write to stream: ${streamError.message}`, 'stream', streamError)
+        );
       }
 
       const line = formatJson(entry) + '\n';
@@ -74,6 +92,15 @@ export function streamTransport(options: StreamTransportOptions): Transport {
     async close(): Promise<void> {
       if (closed) return;
       closed = true;
+
+      // A destroyed (e.g. failed) or already finished stream never emits
+      // 'finish' again; waiting for it would hang close() forever.
+      if (state.destroyed || state.writableFinished) {
+        if (streamError) {
+          throw new TransportError(`Failed to close stream: ${streamError.message}`, 'stream', streamError);
+        }
+        return;
+      }
 
       return new Promise((resolve, reject) => {
         stream.once('finish', resolve);

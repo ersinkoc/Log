@@ -28,6 +28,12 @@ const CIRCULAR = '[Circular]';
 interface StringifyFrame {
   holder: unknown;
   value: unknown;
+  /**
+   * The value before the replacer converted it. A Map, Set or Error is
+   * replaced by a fresh object on every visit, so a cycle through one of them
+   * is only recognisable by the original.
+   */
+  source: unknown;
 }
 
 function unwindStack(stack: StringifyFrame[], holder: unknown): void {
@@ -129,13 +135,13 @@ export function safeStringify(value: unknown, indent?: number): string {
       // an object we are already inside. A value referenced twice is not.
       if (typeof replaced === 'object' && replaced !== null) {
         for (const frame of stack) {
-          if (frame.value === replaced) {
+          if (frame.value === replaced || frame.source === val) {
             return CIRCULAR;
           }
         }
         // JSON.stringify descends into the object we return here, so this is the
         // object later calls will report as their holder.
-        stack.push({ holder: this, value: replaced });
+        stack.push({ holder: this, value: replaced, source: val });
       }
 
       return replaced;

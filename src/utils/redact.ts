@@ -28,6 +28,8 @@ interface ReplacerFrame {
   holder: unknown;
   key: string;
   value: unknown;
+  /** The original of a converted Map, Set or Error, so a cycle through it is found. */
+  source?: unknown;
 }
 
 /** Drop frames for objects we have already left. */
@@ -234,7 +236,7 @@ export function stringifyWithRedaction(
     // cycle. A value merely referenced twice is serialized as usual.
     if (typeof value === 'object' && value !== null) {
       for (const frame of stack) {
-        if (frame.value === value) {
+        if (frame.value === value || frame.source === value) {
           return CIRCULAR;
         }
       }
@@ -253,7 +255,7 @@ export function stringifyWithRedaction(
         message: value.message,
         stack: value.stack,
       };
-      stack.push({ holder: this, key, value: converted });
+      stack.push({ holder: this, key, value: converted, source: value });
       return converted;
     }
 
@@ -263,13 +265,13 @@ export function stringifyWithRedaction(
 
     if (value instanceof Map) {
       const converted = Object.fromEntries(value as Map<PropertyKey, unknown>);
-      stack.push({ holder: this, key, value: converted });
+      stack.push({ holder: this, key, value: converted, source: value });
       return converted;
     }
 
     if (value instanceof Set) {
       const converted = Array.from(value);
-      stack.push({ holder: this, key, value: converted });
+      stack.push({ holder: this, key, value: converted, source: value });
       return converted;
     }
 
