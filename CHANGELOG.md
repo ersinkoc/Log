@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-02
+
 ### Fixed
 - `logger.error(err)` (and `fatal`) wrote only the error's `name`, `message` and `stack`; `code`, `cause` and custom fields such as `statusCode` were dropped, although the `err` type declares `code`. `err` now also holds the error's own enumerable fields, `code` (even when not enumerable) and `cause`, serialized the same way when it is an Error, so a whole cause chain is kept; an error that reappears in its own chain is written as `"[Circular]"`, and a throwing getter as `"[Getter threw: ...]"`. The `err` type gained `cause` and an index signature.
 - `fileTransport()`: two rotations in the same millisecond produced the same rotated file name, so the second rename overwrote the first rotated file and its lines were lost. A counter is added instead (`app.<timestamp>-1.log`), and `maxFiles` prunes those names too.
