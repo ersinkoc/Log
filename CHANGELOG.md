@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-02
+
 ### Changed
 - No runtime dependencies: `@oxog/plugin`, `@oxog/emitter`, `@oxog/pigment` and `@oxog/types` are bundled into the build, JavaScript and type declarations alike, so installing `@oxog/log` installs nothing else. The bundled versions are the current releases (`@oxog/plugin` 1.1.1, `@oxog/emitter` 1.2.1, `@oxog/pigment` 1.1.1, `@oxog/types` 1.1.2), the same ones a fresh install of 1.1.1 resolved to. The public API is unchanged, and Log's declarations now contain the types they used from those packages.
 - Bundled classes are separate copies, which matters only when you mix Log with those packages directly:
