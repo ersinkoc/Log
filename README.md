@@ -97,6 +97,10 @@ await fetch('/api/data');
 end();
 ```
 
+`timeEnd()` and the function returned by `startTimer()` write one **debug** entry with
+`label`, `duration` (ms) and the message `db-query: 12.34ms`, so the default `info`
+level hides it; use `createLogger({ level: 'debug' })` to see it.
+
 ### Redaction
 
 ```typescript
@@ -153,10 +157,13 @@ transport; transports you pass in `transports` keep their own options.
 ### Error Handling
 
 ```typescript
+import { ensureError } from '@oxog/log';
+
 try {
   const data = await fetchData();
 } catch (error) {
-  log.error(error, 'Failed to fetch data');
+  // A caught value is `unknown` in strict TypeScript; ensureError() makes it an Error
+  log.error(ensureError(error), 'Failed to fetch data');
 }
 
 log.fatal(new Error('Cannot start'), 'Server error');

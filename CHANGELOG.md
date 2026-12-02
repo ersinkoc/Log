@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Documentation
+- README: the Error Handling example did not compile under strict TypeScript (`catch (error)` gives `unknown`, which `log.error()` does not accept); it now passes `ensureError(error)`. The Performance Timing section now says that `timeEnd()` and `startTimer()` log at debug level, so the default `info` level hides them.
+
+### Internal
+- Every README example now runs verbatim in `tests/readme/readme-examples.test.ts` (output checked as JSON, and as ANSI-stripped text with colors on/off under `NO_COLOR` / `FORCE_COLOR`); a drift guard fails when a README block changes without the test.
+
 ## [1.3.0] - 2026-12-02
 
 ### Fixed
