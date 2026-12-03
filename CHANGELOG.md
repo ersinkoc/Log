@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.2] - 2026-12-03
+
 ### Security
 - The `redact` option (and `redactPlugin`) checked an object's own properties, but transports serialize objects that define `toJSON()` (model instances, some error classes) through that method. A secret exposed only by `toJSON()` was written to the log unredacted. Redaction now applies to what `toJSON()` returns; objects in which nothing matches are passed to transports unchanged.
 
