@@ -550,7 +550,18 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
     },
 
     unregister(pluginName: string): boolean {
-      return kernel.unregister(pluginName);
+      const plugin = kernel.getPlugin(pluginName);
+      const removed = kernel.unregister(pluginName);
+      // The logger never init()s its kernel, so the kernel skips onDestroy()
+      // on unregister: run it here, so the plugin releases its timers.
+      if (removed && plugin?.onDestroy && !kernel.isInitialized()) {
+        try {
+          void Promise.resolve(plugin.onDestroy()).catch(() => {});
+        } catch {
+          // A plugin's cleanup error must not break unregister()
+        }
+      }
+      return removed;
     },
 
     hasPlugin(pluginName: string): boolean {

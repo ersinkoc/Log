@@ -32,12 +32,14 @@ import { bufferHooks } from '../../internal/registry.js';
  * ```
  */
 export function bufferPlugin(options: BufferOptions = {}): Plugin<LogContext> {
+  let context: LogContext | undefined;
   return {
     name: 'buffer',
     version: '1.0.0',
 
     install(kernel) {
       const ctx = kernel.getContext();
+      context = ctx;
 
       // Initialize buffer
       ctx.buffer = [];
@@ -60,8 +62,11 @@ export function bufferPlugin(options: BufferOptions = {}): Plugin<LogContext> {
       }
     },
 
-    async onDestroy() {
-      // Flush is handled by logger.close()
+    onDestroy() {
+      // Flushing is handled by logger.close(); an unregistered buffer must not
+      // leave its flush timer running.
+      if (context) stopFlushInterval(context);
+      return Promise.resolve();
     },
   };
 }

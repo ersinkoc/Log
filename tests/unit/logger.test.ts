@@ -245,6 +245,32 @@ describe('Logger', () => {
       expect(logger.unregister('test-remove')).toBe(true);
       expect(logger.hasPlugin('test-remove')).toBe(false);
     });
+
+    it("runs the plugin's onDestroy() on unregister, and survives one that fails", async () => {
+      const onDestroy = vi.fn();
+      logger.use({ name: 'cleans-up', version: '1.0.0', install: vi.fn(), onDestroy });
+      expect(logger.unregister('cleans-up')).toBe(true);
+      expect(onDestroy).toHaveBeenCalledTimes(1);
+
+      logger.use({
+        name: 'rejects',
+        version: '1.0.0',
+        install: vi.fn(),
+        onDestroy: () => Promise.reject(new Error('cleanup failed')),
+      });
+      logger.use({
+        name: 'throws',
+        version: '1.0.0',
+        install: vi.fn(),
+        onDestroy: () => {
+          throw new Error('cleanup failed');
+        },
+      });
+      expect(logger.unregister('rejects')).toBe(true);
+      expect(logger.unregister('throws')).toBe(true);
+      await Promise.resolve();
+      expect(logger.hasPlugin('rejects') || logger.hasPlugin('throws')).toBe(false);
+    });
   });
 
   describe('level management', () => {

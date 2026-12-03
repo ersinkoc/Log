@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- `logger.unregister('buffer')` left the buffer plugin's flush interval running; installing the buffer plugin again then replaced the timer id, so the first interval was never cleared, not even by `close()`. `logger.unregister()` now runs the plugin's `onDestroy()` (the logger's kernel is never initialised, so the kernel skipped it), and the buffer plugin's `onDestroy()` stops its flush interval.
+
 ## [1.3.1] - 2026-12-02
 
 ### Documentation

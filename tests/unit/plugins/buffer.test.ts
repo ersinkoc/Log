@@ -10,6 +10,7 @@ import {
 } from '../../../src/plugins/optional/buffer.js';
 import type { LogContext, LogEntry, Transport } from '../../../src/types.js';
 import { createEmitter } from '@oxog/emitter';
+import { createLogger } from '../../../src/index.js';
 
 describe('bufferPlugin', () => {
   it('should create a plugin with correct metadata', () => {
@@ -361,5 +362,23 @@ describe('flushBufferSync async transports', () => {
     flushBufferSync(ctx);
 
     expect(written).toHaveLength(2);
+  });
+});
+
+describe('logger.unregister("buffer")', () => {
+  it('stops the flush interval, so no timer survives a later close()', async () => {
+    vi.useFakeTimers();
+    try {
+      const log = createLogger({ transports: [{ name: 'mem', write() {} }] });
+      log.use(bufferPlugin({ flushInterval: 1000 }));
+      expect(vi.getTimerCount()).toBe(1);
+      expect(log.unregister('buffer')).toBe(true);
+      expect(vi.getTimerCount()).toBe(0);
+      log.use(bufferPlugin({ flushInterval: 1000 }));
+      await log.close();
+      expect(vi.getTimerCount()).toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
