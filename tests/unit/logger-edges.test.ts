@@ -261,3 +261,43 @@ describe('defaults and plugin-changed context', () => {
     await log.close();
   });
 });
+
+describe('redaction of objects with toJSON()', () => {
+  it('redacts what toJSON() returns, since that is what transports serialize', () => {
+    const transport = memory();
+    const log = createLogger({ transports: [transport], redact: ['password'] });
+    class User {
+      #password = 'hunter2';
+      toJSON() {
+        return { name: 'u', password: this.#password };
+      }
+    }
+    const safe = { toJSON: () => ({ a: 1 }) };
+    log.info({ user: new User(), safe });
+    expect(formatJson(transport.entries[0]!)).not.toContain('hunter2');
+    expect(transport.entries[0]).toMatchObject({ user: { name: 'u', password: '[REDACTED]' } });
+    expect(transport.entries[0]!.safe).toBe(safe);
+  });
+
+  it('falls back to own properties when toJSON() returns the object or throws', () => {
+    const transport = memory();
+    const log = createLogger({ transports: [transport], redact: ['password'] });
+    const self = {
+      password: 'a',
+      toJSON() {
+        return this;
+      },
+    };
+    const broken = {
+      password: 'b',
+      toJSON() {
+        throw new Error('no');
+      },
+    };
+    log.info({ self, broken });
+    expect(transport.entries[0]).toMatchObject({
+      self: { password: '[REDACTED]' },
+      broken: { password: '[REDACTED]' },
+    });
+  });
+});

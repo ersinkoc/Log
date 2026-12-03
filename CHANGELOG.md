@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- The `redact` option (and `redactPlugin`) checked an object's own properties, but transports serialize objects that define `toJSON()` (model instances, some error classes) through that method. A secret exposed only by `toJSON()` was written to the log unredacted. Redaction now applies to what `toJSON()` returns; objects in which nothing matches are passed to transports unchanged.
+
 ### Fixed
 - `logger.unregister('buffer')` left the buffer plugin's flush interval running; installing the buffer plugin again then replaced the timer id, so the first interval was never cleared, not even by `close()`. `logger.unregister()` now runs the plugin's `onDestroy()` (the logger's kernel is never initialised, so the kernel skipped it), and the buffer plugin's `onDestroy()` stops its flush interval.
 

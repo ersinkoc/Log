@@ -100,6 +100,20 @@ class Walker {
 
     this.ancestors.add(value);
     try {
+      if (hasToJSON(value)) {
+        // Transports serialize what toJSON() returns, so that is what gets
+        // redacted. The original is kept when nothing in it matched.
+        let json: unknown = value;
+        try {
+          json = value.toJSON('');
+        } catch {
+          // Serializing will throw too; leave the value as it is.
+        }
+        if (json !== value) {
+          const replaced = this.walk(json, states);
+          return replaced === json ? value : replaced;
+        }
+      }
       if (Array.isArray(value)) return this.walkList(value, states);
       if (value instanceof Set) {
         const list = Array.from(value);
@@ -214,6 +228,11 @@ function isLeafObject(value: object): boolean {
     ArrayBuffer.isView(value) ||
     value instanceof ArrayBuffer
   );
+}
+
+/** Objects JSON.stringify replaces with their toJSON() result. */
+function hasToJSON(value: object): value is { toJSON(key: string): unknown } {
+  return typeof (value as { toJSON?: unknown }).toJSON === 'function';
 }
 
 /**
