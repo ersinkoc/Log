@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+- A plugin `onDestroy` that threw or rejected was silently ignored: `unregister()` dropped the error without calling the plugin's `onError`, and `close()` dropped it when the plugin had no `onError`. It now goes to the plugin's `onError`, or to `console.error` (prefix `[@oxog/log]`) when the plugin has none.
+- An event listener (`log.on('log', ...)` and other events) that threw was passed to the `error` listeners as a bare `Error`, so a listener written for the documented `{ transport, error, entry }` payload saw `error` as `undefined`. Listener errors are now logged with `console.error` (prefix `[@oxog/log]`) and the `error` event only carries transport failures.
+- In the browser, a transport failure with no `error` listener was dropped silently (the stderr fallback only exists in Node). It is now logged with `console.error`.
+
 ## [1.3.3] - 2026-12-04
 
 ### Security

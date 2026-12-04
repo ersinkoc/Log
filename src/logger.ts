@@ -143,8 +143,14 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
   const useColors = colors ?? shouldUseColors();
   const resolvedFormat = resolveFormat(format, useColors);
 
-  // Create event emitter
-  const emitter = createEmitter<LogEvents>();
+  // Create event emitter. A listener that throws is reported here: the
+  // 'error' event carries transport failures ({ transport, error, entry }),
+  // not listener errors.
+  const emitter = createEmitter<LogEvents>({
+    onError: (error, eventName) => {
+      console.error(`[@oxog/log] '${eventName}' listener threw:`, error);
+    },
+  });
 
   // Setup transports
   const activeTransports: Transport[] = [];
@@ -192,7 +198,16 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
   };
 
   // Create kernel with plugins
-  const kernel = createKernel<LogContext>({ context: kernelContext });
+  const kernel = createKernel<LogContext>({
+    context: kernelContext,
+    // A failing plugin hook (onDestroy on close()) goes to the plugin's own
+    // onError; one without onError is reported here instead of vanishing.
+    onError: (error, pluginName) => {
+      if (!kernel.getPlugin(pluginName)?.onError) {
+        console.error(`[@oxog/log] Plugin "${pluginName}" failed:`, error);
+      }
+    },
+  });
 
   // Emit on the logger's emitter and on the kernel, so plugins can subscribe
   // with kernel.on() as well as logger.on().
@@ -209,11 +224,14 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
   // Emit transport error
   function emitTransportError(transportName: string, error: unknown, entry?: LogEntry): void {
     const err = error instanceof Error ? error : new Error(String(error));
+    const listened = emitter.listenerCount('error') > 0;
     emit('error', { transport: transportName, error: err, entry });
 
     // Fallback to stderr for critical visibility
     if (isNode()) {
       process.stderr.write(`[LOG TRANSPORT ERROR] ${transportName}: ${err.message}\n`);
+    } else if (!listened) {
+      console.error(`[@oxog/log] Transport ${transportName} failed:`, err);
     }
   }
 
@@ -554,11 +572,13 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
       const removed = kernel.unregister(pluginName);
       // The logger never init()s its kernel, so the kernel skips onDestroy()
       // on unregister: run it here, so the plugin releases its timers.
+      // A cleanup error does not break unregister(): it is reported instead.
       if (removed && plugin?.onDestroy && !kernel.isInitialized()) {
+        const report = (error: unknown): void => reportPluginError(plugin, error);
         try {
-          void Promise.resolve(plugin.onDestroy()).catch(() => {});
-        } catch {
-          // A plugin's cleanup error must not break unregister()
+          void Promise.resolve(plugin.onDestroy()).catch(report);
+        } catch (error) {
+          report(error);
         }
       }
       return removed;
@@ -654,6 +674,23 @@ function createLoggerInternal(options: LoggerOptions, parentSink?: Sink): Logger
   } as Logger & { _getContext(): LogContext };
 
   return logger;
+}
+
+/**
+ * Report an error from a plugin hook nobody awaits to the plugin's onError, or
+ * to console.error when it has none or when onError itself throws.
+ */
+function reportPluginError(plugin: Plugin<LogContext>, error: unknown): void {
+  const err = error instanceof Error ? error : new Error(String(error));
+  if (!plugin.onError) {
+    console.error(`[@oxog/log] Plugin "${plugin.name}" failed:`, err);
+    return;
+  }
+  try {
+    plugin.onError(err);
+  } catch (onErrorFailure) {
+    console.error(`[@oxog/log] onError of plugin "${plugin.name}" threw:`, onErrorFailure);
+  }
 }
 
 /** Read a property that may be a throwing getter. */

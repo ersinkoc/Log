@@ -252,6 +252,11 @@ log.on('error', ({ transport, error, entry }) => {
 });
 ```
 
+Errors thrown by your callbacks: a transport whose `write()`, `flush()` or `close()` throws or rejects is reported on
+the `error` event above (in Node also on stderr; in a browser with no `error` listener, with `console.error`) and keeps
+receiving entries. An event listener (`log.on(...)`) that throws, and a plugin `onDestroy` that fails when the plugin
+has no `onError`, are logged with `console.error` (prefix `[@oxog/log]`).
+
 ## Sync vs Async Logging
 
 ```typescript
