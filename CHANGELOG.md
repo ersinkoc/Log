@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.3] - 2026-12-04
+
 ### Security
 - `redactFields()` / `createRedactor()` looked up path segments with `in`, which also matches inherited members, so a path such as `__proto__.toString` stepped into `Object.prototype` and replaced a built-in for every object in the process. Paths now only follow an object's own keys.
 
