@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- `redactFields()` / `createRedactor()` looked up path segments with `in`, which also matches inherited members, so a path such as `__proto__.toString` stepped into `Object.prototype` and replaced a built-in for every object in the process. Paths now only follow an object's own keys.
+
+### Fixed
+- `redactFields()`, `createRedactor()` and `autoRedact()` copied an own `__proto__` key (as `JSON.parse` creates for a payload such as a request body) by assignment, which made it the copy's prototype instead of a field: the key disappeared from the result, its contents were readable through the prototype (`autoRedact(data).password` returned the unredacted value), and a root-level path could match them. Such keys are now copied as ordinary fields and redacted like any other.
+
 ## [1.3.2] - 2026-12-03
 
 ### Security

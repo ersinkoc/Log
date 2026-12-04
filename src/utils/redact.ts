@@ -338,7 +338,19 @@ function deepCloneValue<T>(obj: T, ancestors: Set<object>): T {
   const result: Record<string, unknown> = {};
   const source = obj as Record<string, unknown>;
   for (const key of Object.keys(source)) {
-    result[key] = deepClone(source[key], ancestors);
+    const value = deepClone(source[key], ancestors);
+    if (key === '__proto__') {
+      // An own "__proto__" key (JSON.parse output) must stay a field: plain
+      // assignment would replace the clone's prototype instead.
+      Object.defineProperty(result, key, {
+        value,
+        enumerable: true,
+        writable: true,
+        configurable: true,
+      });
+    } else {
+      result[key] = value;
+    }
   }
   return result as T;
 }
@@ -382,7 +394,9 @@ function redactPath(obj: Record<string, unknown>, pathParts: string[], placehold
     return;
   }
 
-  if (!(current in obj)) {
+  // Own keys only: `in` would follow "__proto__"/"constructor" segments into
+  // inherited objects such as Object.prototype and overwrite them.
+  if (!Object.prototype.hasOwnProperty.call(obj, current)) {
     return;
   }
 

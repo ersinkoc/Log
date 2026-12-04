@@ -173,6 +173,36 @@ describe('redact', () => {
     });
   });
 
+  describe('prototype keys', () => {
+    it('never follows a path segment into Object.prototype', () => {
+      const original = Object.getOwnPropertyDescriptor(Object.prototype, 'toString')!;
+      try {
+        redactFields({ a: 1 }, ['__proto__.toString']);
+        redactFields({ a: 1 }, ['constructor.prototype.toString']);
+        expect(Object.getOwnPropertyDescriptor(Object.prototype, 'toString')).toEqual(original);
+      } finally {
+        Object.defineProperty(Object.prototype, 'toString', original);
+      }
+    });
+
+    it('keeps an own "__proto__" key (JSON.parse output) as a field', () => {
+      const data = JSON.parse('{"__proto__":{"password":"s"},"user":"x"}') as Record<
+        string,
+        unknown
+      >;
+
+      expect(JSON.stringify(redactFields(data, ['password']))).toBe(
+        '{"__proto__":{"password":"s"},"user":"x"}'
+      );
+      expect(JSON.stringify(redactFields(data, ['__proto__.password']))).toBe(
+        '{"__proto__":{"password":"[REDACTED]"},"user":"x"}'
+      );
+      const auto = autoRedact(data);
+      expect(auto.password).toBeUndefined();
+      expect(JSON.stringify(auto)).toBe('{"__proto__":{"password":"[REDACTED]"},"user":"x"}');
+    });
+  });
+
   describe('isSensitive', () => {
     const defaultPatterns = ['password', 'secret', 'token', 'apiKey'];
 
